@@ -192,8 +192,12 @@
   .rdet{flex-basis:100%;display:none;gap:7px 16px;margin:8px 0 3px 38px;flex-wrap:wrap}
   .runrow.open .rdet{display:flex;animation:enter .3s var(--enter) both}
   .rdet span{color:var(--dim);font-size:12px} .rdet b{color:var(--txt);font-weight:600;font-size:13px}
-  .speedleg{display:flex;align-items:center;justify-content:center;gap:9px;margin-top:10px;font-size:10.5px;color:var(--dim)}
+  .speedleg{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:10px;font-size:10.5px;color:var(--dim)}
   .speedleg span{display:flex;align-items:center;gap:5px} .speedleg i{width:16px;height:4px;border-radius:2px;display:inline-block}
+  .slopeleg{gap:7px;font-size:10px}
+  .segtoggle{display:inline-flex;gap:2px;margin-bottom:12px;padding:3px;border-radius:12px;background:var(--card);border:1px solid var(--stroke)}
+  .segb{font-size:12px;font-weight:600;padding:6px 16px;border-radius:9px;background:transparent;border:0;color:var(--dim);min-height:30px}
+  .segb.on{background:var(--glass-strong);color:var(--txt);box-shadow:var(--shadow-sm)}
   .replaybtn{margin-top:12px;font-size:13px;padding:9px 18px;border-radius:11px;background:var(--card);
     border:1px solid var(--stroke);color:var(--txt);font-weight:600}
   .pbbadge{margin:2px 0 14px;padding:12px 15px;border-radius:14px;font-weight:700;font-size:14.5px;color:#06203f;
@@ -691,19 +695,64 @@
   function speedColor(f){ f=Math.max(0,Math.min(1,f));
     var stops=[[32,120,246],[34,197,210],[245,205,54],[236,59,59]], n=stops.length-1, seg=f*n, k=Math.min(n-1,Math.floor(seg)), t=seg-k;
     var a=stops[k],b=stops[k+1]; return 'rgb('+Math.round(a[0]+(b[0]-a[0])*t)+','+Math.round(a[1]+(b[1]-a[1])*t)+','+Math.round(a[2]+(b[2]-a[2])*t)+')'; }
-  function trackSVG(track){
+  // Avalanche-relevant slope-angle bands (same convention as CalTopo / onX / Gaia). 30–45° is
+  // prime slab-avalanche terrain. Discrete bands, not a gradient — that's the standard for safety.
+  function slopeColor(deg){ return deg<27?"#27d98a":deg<30?"#e8d44a":deg<35?"#f0902a":deg<=45?"#ec3b3b":"#9b4dff"; }
+  // Per-point downhill slope angle, smoothed over a ~35 m window to beat GPS-altitude noise, then
+  // a light moving-average. GPS altitude is noisy, so this is an approximate guide, not a survey.
+  function slopeAngles(track){
+    var n=track.length, raw=new Array(n), i;
+    for(i=0;i<n;i++){
+      var horiz=0,k=i;
+      while(k+1<n && horiz<35){ horiz+=haversine([track[k][0],track[k][1]],[track[k+1][0],track[k+1][1]]); k++; }
+      if(horiz<10){ raw[i]=(i>0?raw[i-1]:0); continue; }
+      raw[i]=Math.atan2(Math.abs(track[i][2]-track[k][2]),horiz)*180/Math.PI;
+    }
+    var out=new Array(n);                                   // 3-point moving average
+    for(i=0;i<n;i++){ var a=raw[Math.max(0,i-1)],b=raw[i],c=raw[Math.min(n-1,i+1)]; out[i]=(a+b+c)/3; }
+    return out;
+  }
+  function trackSVG(track,mode){
     if(!track||track.length<2) return "";
     var W=320,H=150,pad=14,laMin=Infinity,laMax=-Infinity,loMin=Infinity,loMax=-Infinity,vmax=0;
     track.forEach(function(p){ if(p[0]<laMin)laMin=p[0]; if(p[0]>laMax)laMax=p[0]; if(p[1]<loMin)loMin=p[1]; if(p[1]>loMax)loMax=p[1]; if(p[4]>vmax)vmax=p[4]; });
     if(vmax<=0) vmax=1;
     var cosL=Math.cos(laMin*Math.PI/180),spanLa=laMax-laMin||1e-6,spanLo=(loMax-loMin)*cosL||1e-6,span=Math.max(spanLa,spanLo);
     function X(lo){ return pad+(W-2*pad)*(((lo-loMin)*cosL)/span); } function Y(la){ return pad+(H-2*pad)*(1-(la-laMin)/span); }
-    var seg="",pts=[];
+    var seg="",pts=[],ang=(mode==="slope")?slopeAngles(track):null;
     for(var i=0;i<track.length;i++){ pts.push([+X(track[i][1]).toFixed(1),+Y(track[i][0]).toFixed(1)]); }
-    for(var j=1;j<track.length;j++){ var a=track[j-1],b=track[j],v=((a[4]||0)+(b[4]||0))/2;
-      seg+='<line x1="'+pts[j-1][0]+'" y1="'+pts[j-1][1]+'" x2="'+pts[j][0]+'" y2="'+pts[j][1]+'" stroke="'+speedColor(v/vmax)+'" stroke-width="3.5" stroke-linecap="round"/>'; }
+    for(var j=1;j<track.length;j++){ var a=track[j-1],b=track[j],col;
+      if(mode==="slope"){ col=slopeColor((ang[j-1]+ang[j])/2); }
+      else { col=speedColor(((a[4]||0)+(b[4]||0))/2/vmax); }
+      seg+='<line x1="'+pts[j-1][0]+'" y1="'+pts[j-1][1]+'" x2="'+pts[j][0]+'" y2="'+pts[j][1]+'" stroke="'+col+'" stroke-width="3.5" stroke-linecap="round"/>'; }
     return '<svg class="graph trackmap" data-pts=\''+JSON.stringify(pts)+'\' viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet">'+seg+
       '<circle class="repdot" r="5.5" fill="#fff" stroke="#4aa8ff" stroke-width="2" opacity="0"/></svg>';
+  }
+  var trackMode="speed";
+  function trackLegend(mode){
+    if(mode==="slope"){
+      return '<div class="speedleg slopeleg">'+
+        '<span><i style="background:#27d98a"></i>&lt;27°</span><span><i style="background:#e8d44a"></i>27–29°</span>'+
+        '<span><i style="background:#f0902a"></i>30–34°</span><span><i style="background:#ec3b3b"></i>35–45°</span>'+
+        '<span><i style="background:#9b4dff"></i>45°+</span></div>'+
+        '<div class="rsub" style="margin-top:7px;font-size:10px;line-height:1.4">Angle is approximate — from GPS, a guide not a survey. 30–45° is prime avalanche terrain.</div>';
+    }
+    return '<div class="speedleg"><span><i style="background:rgb(32,120,246)"></i>slow</span><span><i style="background:rgb(34,197,210)"></i></span>'+
+      '<span><i style="background:rgb(245,205,54)"></i></span><span><i style="background:rgb(236,59,59)"></i>fast</span></div>';
+  }
+  function dayShapeCard(s){
+    return '<div class="rsec">Shape of the day · by '+(trackMode==="slope"?"slope angle":"speed")+'</div>'+
+      '<div class="rcard" style="text-align:center">'+
+        '<div class="segtoggle"><button class="segb'+(trackMode==="speed"?" on":"")+'" data-m="speed">Speed</button>'+
+        '<button class="segb'+(trackMode==="slope"?" on":"")+'" data-m="slope">Slope</button></div>'+
+        trackSVG(s.track,trackMode)+trackLegend(trackMode)+
+        '<button id="rReplay" class="replaybtn">▶ Replay run</button></div>';
+  }
+  function wireShape(s){
+    var rp=$("rReplay"); if(rp) rp.onclick=replayDay;
+    Array.prototype.forEach.call(elReportBody.querySelectorAll(".segb"),function(b){
+      b.onclick=function(){ var m=b.getAttribute("data-m"); if(m===trackMode) return; trackMode=m;
+        var host=$("shapeCard"); if(host){ host.innerHTML=dayShapeCard(s); wireShape(s); } }; });
   }
   function rstat(v,u,l,d){ return '<div class="rstat" style="animation-delay:'+(d||0)+'s"><div class="v mono">'+v+(u?' <small>'+u+'</small>':'')+'</div><div class="l">'+l+'</div></div>'; }
 
@@ -772,10 +821,7 @@
             '<span><b class="mono">'+fmtDist(r.dist)+'</b> '+distUnit()+' run</span></div></div>'; });
       h+='</div>';
     }
-    h+='<div class="rsec">Shape of the day · by speed</div><div class="rcard" style="text-align:center">'+trackSVG(s.track)+
-       '<div class="speedleg"><span><i style="background:rgb(32,120,246)"></i>slow</span><span><i style="background:rgb(34,197,210)"></i></span>'+
-       '<span><i style="background:rgb(245,205,54)"></i></span><span><i style="background:rgb(236,59,59)"></i>fast</span></div>'+
-       '<button id="rReplay" class="replaybtn">▶ Replay run</button></div>';
+    h+='<div id="shapeCard">'+dayShapeCard(s)+'</div>';
     h+='<button id="rShare" class="share" data-id="'+s.id+'">📤 Share day</button>';
     h+='<div id="reportFoot"><button class="alt danger" id="rDel" data-id="'+s.id+'">🗑 Delete</button>'+
        '<button class="alt" id="rDays">📅 All days</button><button id="rClose2">Done</button></div>';
@@ -825,8 +871,8 @@
   }
 
   function openReport(s,pb){
-    elReportTitle.textContent="Day report"; elReportBody.innerHTML=reportHTML(s,pb); elReportBody.scrollTop=0; elReport.classList.add("show");
-    var rp=$("rReplay"); if(rp) rp.onclick=replayDay;
+    elReportTitle.textContent="Day report"; trackMode="speed"; elReportBody.innerHTML=reportHTML(s,pb); elReportBody.scrollTop=0; elReport.classList.add("show");
+    wireShape(s);
     var d=$("rDays"); if(d) d.onclick=openHistory; var c=$("rClose2"); if(c) c.onclick=closeReport;
     var del=$("rDel"); if(del) armDelete(del,function(){ deleteSession(+del.getAttribute("data-id")); });
     var sh=$("rShare"); if(sh) sh.onclick=function(){ shareDay(s); };
