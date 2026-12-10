@@ -235,6 +235,19 @@
   .passport{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
   .passport .plab{font-size:11px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
   .pchip{font-size:11px;font-weight:600;color:var(--txt);background:var(--card);border:1px solid var(--stroke);padding:4px 10px;border-radius:999px}
+  .jcard{position:relative;text-align:left}
+  .jnote{width:100%;box-sizing:border-box;background:var(--glass-strong);border:1px solid var(--stroke);border-radius:11px;
+    color:var(--txt);font-family:inherit;font-size:13px;padding:10px 12px;resize:none;outline:none}
+  .jnote::placeholder{color:var(--dim)}
+  .pstrip{display:flex;flex-wrap:wrap;gap:8px;margin-top:11px}
+  .pthumb{position:relative;width:76px;height:76px;border-radius:11px;overflow:hidden;border:1px solid var(--stroke)}
+  .pthumb img{width:100%;height:100%;object-fit:cover;display:block;cursor:pointer}
+  .pdel{position:absolute;top:3px;right:3px;width:22px;height:22px;padding:0;border-radius:50%;font-size:11px;
+    background:rgba(8,12,20,.7);color:#fff;line-height:1;display:flex;align-items:center;justify-content:center}
+  .addphoto{display:inline-block;margin-top:12px;font-size:13px;font-weight:600;padding:9px 16px;border-radius:11px;
+    background:var(--card);border:1px solid var(--stroke);color:var(--txt);cursor:pointer}
+  .lightbox{position:fixed;inset:0;z-index:3000;background:rgba(4,6,11,.94);display:flex;align-items:center;justify-content:center;padding:20px}
+  .lightbox img{max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
   .segtoggle{display:inline-flex;gap:2px;margin-bottom:12px;padding:3px;border-radius:12px;background:var(--card);border:1px solid var(--stroke)}
   .segb{font-size:12px;font-weight:600;padding:6px 16px;border-radius:9px;background:transparent;border:0;color:var(--dim);min-height:30px}
   .segb.on{background:var(--glass-strong);color:var(--txt);box-shadow:var(--shadow-sm)}
@@ -944,6 +957,40 @@
     var br=0; if(s.runs)s.runs.forEach(function(r){ if(r.vert>br)br=r.vert; }); if(br>pr) out.push("best run");
     return out;
   }
+  // ---- photo journal: notes in localStorage, photos in IndexedDB (downscaled) ----
+  function esc(t){ return (""+t).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  var PDB=null;
+  function idb(cb){ if(PDB){cb(PDB);return;} try{ var rq=indexedDB.open("skiday",1);
+    rq.onupgradeneeded=function(){ rq.result.createObjectStore("photos"); };
+    rq.onsuccess=function(){ PDB=rq.result; cb(PDB); }; rq.onerror=function(){ cb(null); }; }catch(e){ cb(null); } }
+  function photosGet(id,cb){ idb(function(db){ if(!db){cb([]);return;} try{ var r=db.transaction("photos","readonly").objectStore("photos").get(id);
+    r.onsuccess=function(){ cb(r.result||[]); }; r.onerror=function(){ cb([]); }; }catch(e){ cb([]); } }); }
+  function photosPut(id,arr,cb){ idb(function(db){ if(!db){cb&&cb(false);return;} try{ var r=db.transaction("photos","readwrite").objectStore("photos").put(arr,id);
+    r.onsuccess=function(){ cb&&cb(true); }; r.onerror=function(){ cb&&cb(false); }; }catch(e){ cb&&cb(false); } }); }
+  function addPhoto(sid,file,cb){
+    var img=new Image(), url=URL.createObjectURL(file);
+    img.onload=function(){ URL.revokeObjectURL(url);
+      var mx=1600,sc=Math.min(1,mx/Math.max(img.width,img.height)),w=Math.max(1,Math.round(img.width*sc)),hh=Math.max(1,Math.round(img.height*sc));
+      var c=document.createElement("canvas"); c.width=w; c.height=hh; c.getContext("2d").drawImage(img,0,0,w,hh);
+      var data; try{ data=c.toDataURL("image/jpeg",0.72); }catch(e){ cb(null); return; }
+      photosGet(sid,function(arr){ arr=arr||[]; if(arr.length>=12){ cb("full"); return; } arr.push(data); photosPut(sid,arr,function(ok){ cb(ok?arr:null); }); });
+    };
+    img.onerror=function(){ URL.revokeObjectURL(url); cb(null); };
+    img.src=url;
+  }
+  function renderPhotos(sid){
+    var strip=$("photoStrip"); if(!strip) return;
+    photosGet(sid,function(arr){ if(!$("photoStrip")) return;
+      strip.innerHTML=(arr||[]).map(function(d,i){ return '<div class="pthumb" data-i="'+i+'"><img src="'+d+'" alt="day photo"/><button class="pdel" data-i="'+i+'" aria-label="Remove photo">✕</button></div>'; }).join("");
+      Array.prototype.forEach.call(strip.querySelectorAll(".pthumb img"),function(im){ im.onclick=function(){ openLightbox(im.getAttribute("src")); }; });
+      Array.prototype.forEach.call(strip.querySelectorAll(".pdel"),function(btn){ btn.onclick=function(ev){ ev.stopPropagation(); var i=+btn.getAttribute("data-i");
+        photosGet(sid,function(a){ a.splice(i,1); photosPut(sid,a,function(){ renderPhotos(sid); }); }); }; });
+    });
+  }
+  function openLightbox(src){ var lb=document.createElement("div"); lb.className="lightbox"; lb.innerHTML='<img src="'+src+'"/>';
+    lb.onclick=function(){ lb.remove(); }; document.body.appendChild(lb); }
+  function saveNote(sid,text){ try{ var all=loadSessions(); for(var i=0;i<all.length;i++){ if(all[i].id===sid){ all[i].note=text; break; } } saveSessions(all); }catch(e){} }
+
   function reportHTML(s,pb){
     var h=(pb&&pb.length?'<div class="pbbadge">⭐ New personal best — '+pb.join(", ")+'!</div>':'')+
       '<div class="rtitle">'+(s.tag?s.tag+' · ':'')+fmtDate(s.startTs)+'</div>'+
@@ -973,6 +1020,11 @@
       h+='</div>';
     }
     h+='<div id="shapeCard">'+dayShapeCard(s)+'</div>';
+    h+='<div class="rsec">Journal</div><div class="rcard jcard">'+
+       '<textarea id="jNote" class="jnote" rows="2" placeholder="How was the day? Snow, crew, that one run…">'+(s.note?esc(s.note):'')+'</textarea>'+
+       '<div id="photoStrip" class="pstrip"></div>'+
+       '<label class="addphoto" for="jFile">📷 Add photo</label>'+
+       '<input id="jFile" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" /></div>';
     h+='<button id="rShare" class="share" data-id="'+s.id+'">📤 Share day</button>';
     h+='<div id="reportFoot"><button class="alt danger" id="rDel" data-id="'+s.id+'">🗑 Delete</button>'+
        '<button class="alt" id="rDays">📅 All days</button><button id="rClose2">Done</button></div>';
@@ -1077,6 +1129,14 @@
     var sh=$("rShare"); if(sh) sh.onclick=function(){ shareDay(s); };
     Array.prototype.forEach.call(elReportBody.querySelectorAll(".runx"),function(b){ armIcon(b,function(){ deleteRun(s.id,+b.getAttribute("data-i")); }); });
     Array.prototype.forEach.call(elReportBody.querySelectorAll(".runrow"),function(row){ row.addEventListener("click",function(){ row.classList.toggle("open"); }); });
+    // journal: note + photos
+    var note=$("jNote"); if(note) note.addEventListener("change",function(){ saveNote(s.id,note.value); s.note=note.value; });
+    var file=$("jFile"); if(file) file.addEventListener("change",function(){ var f=file.files&&file.files[0]; if(!f) return;
+      var lbl=elReportBody.querySelector(".addphoto"); if(lbl) lbl.textContent="Adding…";
+      addPhoto(s.id,f,function(res){ file.value=""; if(lbl) lbl.textContent="📷 Add photo";
+        if(res==="full"){ if(lbl) lbl.textContent="Max 12 photos"; setTimeout(function(){ if(lbl)lbl.textContent="📷 Add photo"; },1800); return; }
+        renderPhotos(s.id); }); });
+    renderPhotos(s.id);
   }
   function openHistory(){
     var all=loadSessions().slice().reverse();
