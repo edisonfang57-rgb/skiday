@@ -186,6 +186,9 @@
   .runrow .big{font-weight:600;font-size:14.5px} .runrow .sm{color:var(--dim);font-size:12px;margin-top:1px}
   .runrow .m{margin-left:auto;text-align:right;color:var(--dim);font-size:11px;line-height:1.3}
   .runrow .m b{color:var(--txt);font-size:14px;font-weight:600}
+  .runx{flex:none;margin-left:10px;width:28px;height:28px;border-radius:50%;background:var(--card);
+    border:1px solid var(--stroke);color:var(--dim);font-size:12px;padding:0;line-height:1;transition:background .15s var(--ease)}
+  .runx.armed{background:var(--stop);color:#fff;border-color:transparent}
   .daycard{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--stroke);
     border-radius:16px;padding:14px;margin-bottom:10px;cursor:pointer;transition:transform .12s var(--ease),border-color .2s}
   .daycard:active{transform:scale(.985)} @media(hover:hover){.daycard:hover{border-color:var(--stroke-strong)}}
@@ -432,6 +435,14 @@
     ]}
   ];
 
+  // auto-name a saved day from where it was skied (nearest resort within 15 km)
+  function nearestResort(lat,lng){
+    var best="",bd=1e9;
+    RESORTS.forEach(function(g){ g.list.forEach(function(r){
+      var d=haversine([lat,lng],[r.lat,r.lng]); if(d<bd){ bd=d; best=r.n; } }); });
+    return bd<15000 ? best : "";
+  }
+
   function openResorts(){
     elReportTitle.textContent="Resorts";
     var h='<div class="rsub" style="margin-bottom:14px">Tap a mountain to fly there and turn on its lifts &amp; runs. '+
@@ -507,6 +518,22 @@
       armed=true; btn.innerHTML="Tap again to delete"; btn.classList.add("armed");
       t=setTimeout(function(){ armed=false; btn.innerHTML=orig; btn.classList.remove("armed"); },2600); };
   }
+  // tiny two-tap confirm for icon buttons (remove a run)
+  function armIcon(btn,fn){ var armed=false,t=null;
+    btn.onclick=function(ev){ if(ev) ev.stopPropagation(); if(armed){ clearTimeout(t); fn(); return; }
+      armed=true; btn.classList.add("armed"); t=setTimeout(function(){ armed=false; btn.classList.remove("armed"); },2200); };
+  }
+  // clean up the day: drop a run that was really a lift ride or drive, recompute totals
+  function deleteRun(id,i){
+    var all=loadSessions();
+    for(var k=0;k<all.length;k++){ if(all[k].id===id){ var se=all[k];
+      if(!se.runs||i<0||i>=se.runs.length) return;
+      var r=se.runs[i]; se.runs.splice(i,1); se.runCount=se.runs.length;
+      se.vertical=se.runs.reduce(function(a,x){return a+(x.vert||0);},0);
+      se.maxSpeed=se.runs.reduce(function(a,x){return Math.max(a,x.maxSpeed||0);},0);
+      se.totalDist=Math.max(0,(se.totalDist||0)-(r.dist||0));
+      saveSessions(all); openReport(se); return; } }
+  }
 
   // ---- crash-safe autosave: persist the in-progress run so a dead battery / closed tab can't wipe the day ----
   var AKEY="skiday.active", lastAuto=0;
@@ -570,6 +597,7 @@
   }
   function buildSession(tag){
     var s=samples.slice(), startTs=s[0][3], endTs=s[s.length-1][3];
+    if(!tag){ var mid=s[Math.floor(s.length/2)]; tag=nearestResort(mid[0],mid[1]); }
     var runs=detectRuns(s), vertical=0; runs.forEach(function(r){ vertical+=r.vert; });
     var movingMs=0; for(var i=1;i<s.length;i++){ if(s[i][4]>1) movingMs+=(s[i][3]-s[i-1][3]); }
     var altMin=Infinity,altMax=-Infinity; s.forEach(function(p){ if(p[2]<altMin)altMin=p[2]; if(p[2]>altMax)altMax=p[2]; });
@@ -627,7 +655,8 @@
       h+='<div class="rsec">Runs</div><div class="rcard">';
       s.runs.forEach(function(r,i){ h+='<div class="runrow"><div class="n">'+(i+1)+'</div><div><div class="big">'+r.vert+' m vertical</div>'+
         '<div class="sm">'+fmtDist(r.dist)+' '+distUnit()+' · '+fmtDur(r.durationMs)+'</div></div>'+
-        '<div class="m"><b class="mono">'+fmtSpeed(r.maxSpeed)+'</b> '+speedUnit()+'<br>max</div></div>'; });
+        '<div class="m"><b class="mono">'+fmtSpeed(r.maxSpeed)+'</b> '+speedUnit()+'<br>max</div>'+
+        '<button class="runx" data-i="'+i+'" title="Remove run">✕</button></div>'; });
       h+='</div>';
     }
     h+='<div class="rsec">Shape of the day</div><div class="rcard" style="text-align:center">'+trackSVG(s.track)+'</div>';
@@ -639,6 +668,7 @@
     elReportTitle.textContent="Day report"; elReportBody.innerHTML=reportHTML(s); elReportBody.scrollTop=0; elReport.classList.add("show");
     var d=$("rDays"); if(d) d.onclick=openHistory; var c=$("rClose2"); if(c) c.onclick=closeReport;
     var del=$("rDel"); if(del) armDelete(del,function(){ deleteSession(+del.getAttribute("data-id")); });
+    Array.prototype.forEach.call(elReportBody.querySelectorAll(".runx"),function(b){ armIcon(b,function(){ deleteRun(s.id,+b.getAttribute("data-i")); }); });
   }
   function openHistory(){
     var all=loadSessions().slice().reverse();
