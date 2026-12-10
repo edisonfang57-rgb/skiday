@@ -195,6 +195,14 @@
   .speedleg{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:10px;font-size:10.5px;color:var(--dim)}
   .speedleg span{display:flex;align-items:center;gap:5px} .speedleg i{width:16px;height:4px;border-radius:2px;display:inline-block}
   .slopeleg{gap:7px;font-size:10px}
+  #wxCard{margin-top:14px}
+  .wxrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    background:var(--card);border:1px solid var(--stroke);border-radius:16px;padding:12px 15px}
+  .wxmain{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:var(--txt)}
+  .wxmain span{font-size:14px}
+  .wxstats{display:flex;align-items:center;gap:13px;font-size:12px;color:var(--dim)}
+  .wxstats span{display:flex;align-items:center;gap:4px}
+  .wxload{justify-content:center;color:var(--dim);font-size:12px;text-align:center}
   .segtoggle{display:inline-flex;gap:2px;margin-bottom:12px;padding:3px;border-radius:12px;background:var(--card);border:1px solid var(--stroke)}
   .segb{font-size:12px;font-weight:600;padding:6px 16px;border-radius:9px;background:transparent;border:0;color:var(--dim);min-height:30px}
   .segb.on{background:var(--glass-strong);color:var(--txt);box-shadow:var(--shadow-sm)}
@@ -830,6 +838,7 @@
         rstat(s.vertical,"m","Vertical ↓",.02)+rstat(s.runCount,"","Runs",.06)+rstat(fmtSpeed(s.maxSpeed),speedUnit(),"Max speed",.1)+
         rstat(fmtDist(s.totalDist),distUnit(),"Distance",.14)+rstat(fmtSpeed(s.avgSpeed),speedUnit(),"Avg speed",.18)+rstat(fmtDur(s.movingMs),"","On snow",.22)+
       '</div>';
+    h+='<div id="wxCard">'+weatherHTML(s)+'</div>';
     h+='<div class="rsec">Elevation</div><div class="rcard">'+elevSVG(s.track)+
        '<div class="rsub" style="margin:9px 0 0;display:flex;justify-content:space-between"><span>Top '+s.altMax+' m</span><span>Base '+s.altMin+' m</span></div></div>';
     if(s.runs&&s.runs.length){
@@ -898,9 +907,57 @@
     },"image/png");
   }
 
+  // ---------- weather for the day (Open-Meteo, free, no key) ----------
+  // Fetched once per saved day, then cached in the session (s.wx) so it shows offline on the
+  // mountain. WMO weather codes -> icon + label. Degrades quietly if offline and uncached.
+  function wxIcon(c){ c=+c; if(c===0)return"☀️"; if(c<=2)return"🌤️"; if(c===3)return"☁️"; if(c===45||c===48)return"🌫️";
+    if(c>=51&&c<=57)return"🌦️"; if(c>=61&&c<=67)return"🌧️"; if(c>=71&&c<=77)return"🌨️"; if(c>=80&&c<=82)return"🌧️";
+    if(c>=85&&c<=86)return"❄️"; if(c>=95)return"⛈️"; return"🌡️"; }
+  function wxLabel(c){ c=+c; if(c===0)return"Clear"; if(c<=2)return"Partly cloudy"; if(c===3)return"Overcast";
+    if(c===45||c===48)return"Fog"; if(c>=51&&c<=57)return"Drizzle"; if(c>=61&&c<=67)return"Rain";
+    if(c===71||c===73||c===75||c===77)return"Snow"; if(c>=80&&c<=82)return"Rain showers"; if(c>=85&&c<=86)return"Snow showers";
+    if(c>=95)return"Storm"; return"—"; }
+  function dayISO(ts){ var d=new Date(ts); function p(n){return(n<10?"0":"")+n;} return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+  function num(a){ return (a&&a.length&&typeof a[0]==="number")?a[0]:null; }
+  function fetchDayWeather(s,cb){
+    if(!s.track||!s.track.length){ cb(null); return; }
+    // representative point = highest on the day (the resort, not the car park)
+    var p0=s.track[0]; for(var i=1;i<s.track.length;i++){ if(s.track[i][2]>p0[2]) p0=s.track[i]; }
+    var iso=dayISO(s.startTs), ageDays=(Date.now()-s.startTs)/86400000;
+    var base=ageDays>80?"https://archive-api.open-meteo.com/v1/archive":"https://api.open-meteo.com/v1/forecast";
+    var url=base+"?latitude="+p0[0].toFixed(3)+"&longitude="+p0[1].toFixed(3)+
+      "&daily=weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,wind_speed_10m_max"+
+      "&start_date="+iso+"&end_date="+iso+"&timezone=auto";
+    fetch(url).then(function(r){ return r.ok?r.json():null; }).then(function(j){
+      if(!j||!j.daily){ cb(null); return; }
+      var d=j.daily;
+      var wx={ code:num(d.weather_code), hi:num(d.temperature_2m_max), lo:num(d.temperature_2m_min),
+        snow:num(d.snowfall_sum), wind:num(d.wind_speed_10m_max),
+        uT:(j.daily_units&&j.daily_units.temperature_2m_max)||"°C",
+        uS:(j.daily_units&&j.daily_units.snowfall_sum)||"cm",
+        uW:(j.daily_units&&j.daily_units.wind_speed_10m_max)||"km/h", at:Date.now() };
+      // persist into the saved session so it's there offline next time
+      try{ var all=loadSessions(); for(var k=0;k<all.length;k++){ if(all[k].id===s.id){ all[k].wx=wx; break; } } saveSessions(all); s.wx=wx; }catch(e){}
+      cb(wx);
+    }).catch(function(){ cb(null); });
+  }
+  function weatherHTML(s){
+    if(s.wx){ var w=s.wx, bits=[];
+      if(w.hi!=null) bits.push('<span><b class="mono">'+Math.round(w.hi)+(w.lo!=null?'/'+Math.round(w.lo):'')+'</b>'+w.uT+'</span>');
+      if(w.snow!=null) bits.push('<span>❄ <b class="mono">'+(Math.round(w.snow*10)/10)+'</b> '+w.uS+'</span>');
+      if(w.wind!=null) bits.push('<span>💨 <b class="mono">'+Math.round(w.wind)+'</b> '+w.uW+'</span>');
+      return '<div class="wxrow"><div class="wxmain">'+wxIcon(w.code)+' <span>'+wxLabel(w.code)+'</span></div>'+
+        '<div class="wxstats">'+bits.join("")+'</div></div>';
+    }
+    if(navigator.onLine) return '<div class="wxrow wxload">Loading conditions…</div>';
+    return '<div class="wxrow wxload">Conditions need signal — open this day once online and it\'s saved.</div>';
+  }
+
   function openReport(s,pb){
     elReportTitle.textContent="Day report"; trackMode="speed"; elReportBody.innerHTML=reportHTML(s,pb); elReportBody.scrollTop=0; elReport.classList.add("show");
     wireShape(s);
+    if(!s.wx && navigator.onLine){ fetchDayWeather(s,function(wx){ var host=$("wxCard"); if(!host || !elReport.classList.contains("show")) return;
+      host.innerHTML = wx ? weatherHTML(s) : '<div class="wxrow wxload">Conditions unavailable for this day.</div>'; }); }
     var d=$("rDays"); if(d) d.onclick=openHistory; var c=$("rClose2"); if(c) c.onclick=closeReport;
     var del=$("rDel"); if(del) armDelete(del,function(){ deleteSession(+del.getAttribute("data-id")); });
     var sh=$("rShare"); if(sh) sh.onclick=function(){ shareDay(s); };
