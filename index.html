@@ -201,6 +201,9 @@
   #reportFoot{display:flex;gap:10px;margin-top:18px}
   #reportFoot button{flex:1;font-size:15px;padding:14px;border-radius:13px;background:var(--accent);color:var(--accent-ink);font-weight:600}
   #reportFoot .alt{background:var(--card);color:var(--txt);border:1px solid var(--stroke)}
+  .share{width:100%;margin-top:18px;font-size:15px;padding:15px;border-radius:14px;border:0;
+    background:linear-gradient(180deg,var(--accent),#2e86e6);color:#fff;font-weight:600;
+    box-shadow:0 8px 20px rgba(74,168,255,.32),inset 0 1px 0 rgba(255,255,255,.32)}
   #reportFoot .danger{color:#ff9a9a;border-color:rgba(255,93,93,.4)}
   #reportFoot .danger.armed{background:var(--stop);color:#fff;border-color:transparent}
   svg.graph{width:100%;height:132px;display:block}
@@ -249,6 +252,7 @@
   <div id="ctl" data-enter style="animation-delay:.16s">
     <button id="go">Start</button>
     <button id="pistes" class="iconbtn" title="Lifts &amp; runs">🚡</button>
+    <button id="topo" class="iconbtn" title="Terrain map">⛰</button>
     <button id="recenter" class="iconbtn on" title="Follow me">◎</button>
   </div>
 
@@ -277,15 +281,17 @@
   var elSpd=$("spd"), elHero=$("hero"), elSub=$("subTxt"), elHeroSub=$("heroSub"),
       elMax=$("vMax"), elMaxL=$("lMax"), elAlt=$("vAlt"), elVert=$("vVert"), elDist=$("vDist"),
       elGps=$("gps"), elGpsTxt=$("gpsTxt"), elGo=$("go"), elRecenter=$("recenter"),
-      elPistes=$("pistes"), elBanner=$("banner"), elLegend=$("legend"), elDemo=$("demoBtn"),
+      elPistes=$("pistes"), elTopo=$("topo"), elBanner=$("banner"), elLegend=$("legend"), elDemo=$("demoBtn"),
       elDays=$("daysBtn"), elResortsBtn=$("resortsBtn"), elReport=$("report"), elReportBody=$("reportBody"),
       elReportTitle=$("reportTitle"), elReportClose=$("reportClose");
 
   // ---------- map ----------
   map=L.map("map",{zoomControl:false,attributionControl:true,tap:true}).setView([42.86,140.70],13);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+  var baseOSM=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
     maxZoom:19,crossOrigin:true,attribution:'&copy; OpenStreetMap'
   }).addTo(map);
+  baseOSM.setZIndex(1);
+  var baseTopo=null, topoOn=false;
   map.whenReady(function(){ $("map").classList.add("ready"); });
 
   var youIcon=L.divIcon({className:"",iconSize:[22,22],iconAnchor:[11,11],
@@ -404,9 +410,18 @@
   function togglePistes(){
     pistesOn=!pistesOn;
     if(pistesOn){
-      if(!pistesLayer) pistesLayer=L.tileLayer("https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png",{maxZoom:18,crossOrigin:true,attribution:'pistes &copy; OpenSnowMap.org'});
+      if(!pistesLayer){ pistesLayer=L.tileLayer("https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png",{maxZoom:18,crossOrigin:true,attribution:'pistes &copy; OpenSnowMap.org'}); pistesLayer.setZIndex(5); }
       pistesLayer.addTo(map); elPistes.classList.add("on"); elLegend.classList.add("show");
     } else { if(pistesLayer) map.removeLayer(pistesLayer); elPistes.classList.remove("on"); elLegend.classList.remove("show"); }
+  }
+
+  // ---------- terrain (topo) basemap toggle ----------
+  function toggleTopo(){
+    topoOn=!topoOn;
+    if(topoOn){
+      if(!baseTopo){ baseTopo=L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,subdomains:"abc",crossOrigin:true,attribution:'&copy; OpenTopoMap (CC-BY-SA)'}); baseTopo.setZIndex(1); }
+      baseTopo.addTo(map); if(baseOSM) map.removeLayer(baseOSM); elTopo.classList.add("on");
+    } else { if(baseTopo) map.removeLayer(baseTopo); baseOSM.addTo(map); elTopo.classList.remove("on"); }
   }
 
   // ---------- resort picker (jump the map to a mountain + show its lifts/runs) ----------
@@ -496,6 +511,7 @@
     if(resortMarker){ map.removeLayer(resortMarker); }
     if(lastFix) map.setView([lastFix.lat,lastFix.lng],Math.max(map.getZoom(),16),{animate:true}); };
   elPistes.onclick=togglePistes;
+  elTopo.onclick=toggleTopo;
   elSpd.parentElement.addEventListener("click",function(){ useMiles=!useMiles; render(speedEMA); });
   elDemo.onclick=function(){ demoRunning?stopDemo():startDemo(); };
   elDays.onclick=openHistory;
@@ -660,14 +676,59 @@
       h+='</div>';
     }
     h+='<div class="rsec">Shape of the day</div><div class="rcard" style="text-align:center">'+trackSVG(s.track)+'</div>';
+    h+='<button id="rShare" class="share" data-id="'+s.id+'">📤 Share day</button>';
     h+='<div id="reportFoot"><button class="alt danger" id="rDel" data-id="'+s.id+'">🗑 Delete</button>'+
        '<button class="alt" id="rDays">📅 All days</button><button id="rClose2">Done</button></div>';
     return h;
   }
+  // ---- share the day as an image (native share sheet on iOS, else download) ----
+  function shareDay(s){
+    var W=1080,H=1350,c=document.createElement("canvas"); c.width=W; c.height=H; var g=c.getContext("2d");
+    var lin=g.createLinearGradient(0,0,0,H); lin.addColorStop(0,"#0c1830"); lin.addColorStop(1,"#060a12"); g.fillStyle=lin; g.fillRect(0,0,W,H);
+    var r1=g.createRadialGradient(W*0.18,40,0,W*0.18,40,W); r1.addColorStop(0,"rgba(74,168,255,.30)"); r1.addColorStop(1,"rgba(74,168,255,0)"); g.fillStyle=r1; g.fillRect(0,0,W,H);
+    var r2=g.createRadialGradient(W,160,0,W,160,W*0.9); r2.addColorStop(0,"rgba(124,92,255,.26)"); r2.addColorStop(1,"rgba(124,92,255,0)"); g.fillStyle=r2; g.fillRect(0,0,W,H);
+    function t(txt,x,y,size,weight,color,align){ g.fillStyle=color; g.textAlign=align||"left"; g.font=(weight||600)+" "+size+'px -apple-system,"Segoe UI",Roboto,sans-serif'; g.fillText(txt,x,y); }
+    var P=80;
+    t("◆ SKIDAY", P, 115, 34, 700, "#4aa8ff");
+    t(fmtDate(s.startTs), W-P, 115, 32, 600, "#8ea3c4", "right");
+    t(s.tag||"Ski day", P, 225, 66, 800, "#eef4ff");
+    var vv=Math.round(s.vertical)+""; t(vv, P, 440, 180, 800, "#ffffff");
+    t("m", P+g.measureText(vv).width+16, 440, 52, 600, "#8ea3c4");
+    t("VERTICAL DESCENT", P, 492, 28, 600, "#8ea3c4");
+    var y0=610, cw=(W-2*P)/3;
+    function stat(i,val,unit,lab){ var x=P+cw*i; t(val,x,y0,68,800,"#eef4ff"); if(unit) t(unit,x+g.measureText(val).width+10,y0,28,600,"#8ea3c4"); t(lab,x,y0+40,24,600,"#61738f"); }
+    stat(0, fmtSpeed(s.maxSpeed), speedUnit(), "MAX SPEED");
+    stat(1, ""+s.runCount, "", s.runCount===1?"RUN":"RUNS");
+    stat(2, fmtDist(s.totalDist), distUnit(), "DISTANCE");
+    var ex=P,ey=770,ew=W-2*P,eh=340;
+    if(s.track && s.track.length>1){
+      var aMin=Infinity,aMax=-Infinity,tMax=s.track[s.track.length-1][3]||1;
+      s.track.forEach(function(p){ if(p[2]<aMin)aMin=p[2]; if(p[2]>aMax)aMax=p[2]; }); if(aMax-aMin<1)aMax=aMin+1;
+      function PX(p){ return ex+ew*(p[3]/tMax); } function PY(p){ return ey+eh*(1-(p[2]-aMin)/(aMax-aMin)); }
+      g.beginPath(); s.track.forEach(function(p,i){ i?g.lineTo(PX(p),PY(p)):g.moveTo(PX(p),PY(p)); });
+      g.lineTo(ex+ew,ey+eh); g.lineTo(ex,ey+eh); g.closePath();
+      var fg=g.createLinearGradient(0,ey,0,ey+eh); fg.addColorStop(0,"rgba(74,168,255,.5)"); fg.addColorStop(1,"rgba(74,168,255,0)"); g.fillStyle=fg; g.fill();
+      g.beginPath(); s.track.forEach(function(p,i){ i?g.lineTo(PX(p),PY(p)):g.moveTo(PX(p),PY(p)); });
+      g.strokeStyle="#7cc6ff"; g.lineWidth=5; g.lineJoin="round"; g.lineCap="round"; g.stroke();
+      t("Top "+aMax+" m", ex, ey+eh+46, 28, 600, "#8ea3c4");
+      t("Base "+aMin+" m", ex+ew, ey+eh+46, 28, 600, "#8ea3c4","right");
+    }
+    t("Tracked with SkiDay", P, H-64, 30, 600, "#61738f");
+    t(fmtDur(s.movingMs)+" on snow", W-P, H-64, 30, 600, "#61738f","right");
+    c.toBlob(function(blob){
+      if(!blob) return;
+      try{ var file=new File([blob],"skiday.png",{type:"image/png"});
+        if(navigator.canShare && navigator.canShare({files:[file]})){ navigator.share({files:[file],title:"My ski day",text:(s.tag?s.tag+" — ":"")+Math.round(s.vertical)+"m vertical"}).catch(function(){}); return; }
+      }catch(e){}
+      var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="skiday-"+(s.tag||"day").replace(/[^a-z0-9]+/gi,"-").toLowerCase()+".png"; document.body.appendChild(a); a.click(); a.remove();
+    },"image/png");
+  }
+
   function openReport(s){
     elReportTitle.textContent="Day report"; elReportBody.innerHTML=reportHTML(s); elReportBody.scrollTop=0; elReport.classList.add("show");
     var d=$("rDays"); if(d) d.onclick=openHistory; var c=$("rClose2"); if(c) c.onclick=closeReport;
     var del=$("rDel"); if(del) armDelete(del,function(){ deleteSession(+del.getAttribute("data-id")); });
+    var sh=$("rShare"); if(sh) sh.onclick=function(){ shareDay(s); };
     Array.prototype.forEach.call(elReportBody.querySelectorAll(".runx"),function(b){ armIcon(b,function(){ deleteRun(s.id,+b.getAttribute("data-i")); }); });
   }
   function openHistory(){
