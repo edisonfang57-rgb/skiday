@@ -375,6 +375,7 @@
       pts.push(here); trackLine.setLatLngs(pts); trackGlow.setLatLngs(pts);
       var sAlt=(prevSmoothAlt!=null)?prevSmoothAlt:(c.altitude!=null&&!isNaN(c.altitude)?c.altitude:(curAlt||0));
       samples.push([+here[0].toFixed(6),+here[1].toFixed(6),Math.round(sAlt),p.timestamp,+shown.toFixed(2)]);
+      if(Date.now()-lastAuto>8000){ lastAuto=Date.now(); autosave(); }
     }
 
     lastFix={lat:here[0],lng:here[1],t:p.timestamp,alt:c.altitude};
@@ -473,11 +474,11 @@
   function setTracking(on){
     tracking=on;
     if(on){
-      maxSpeed=0; totalDist=0; vertDrop=0; prevSmoothAlt=null; speedEMA=0; samples=[]; pts=[];
+      maxSpeed=0; totalDist=0; vertDrop=0; prevSmoothAlt=null; speedEMA=0; samples=[]; pts=[]; lastAuto=0;
       trackLine.setLatLngs([]).addTo(map); trackGlow.setLatLngs([]).addTo(map);
       elGo.textContent="Stop"; elGo.classList.add("stop"); elSub.textContent="Recording… ski!"; elHeroSub.classList.add("rec");
       keepAwake(true);
-    } else { elGo.textContent="Start"; elGo.classList.remove("stop"); elHeroSub.classList.remove("rec"); keepAwake(false); }
+    } else { elGo.textContent="Start"; elGo.classList.remove("stop"); elHeroSub.classList.remove("rec"); keepAwake(false); clearActive(); }
   }
   elGo.onclick=function(){ if(demoRunning){ stopDemo(); return; } if(tracking){ setTracking(false); finishSession({}); } else setTracking(true); };
   elRecenter.onclick=function(){ follow=true; elRecenter.classList.add("on");
@@ -505,6 +506,48 @@
       if(armed){ clearTimeout(t); fn(); return; }
       armed=true; btn.innerHTML="Tap again to delete"; btn.classList.add("armed");
       t=setTimeout(function(){ armed=false; btn.innerHTML=orig; btn.classList.remove("armed"); },2600); };
+  }
+
+  // ---- crash-safe autosave: persist the in-progress run so a dead battery / closed tab can't wipe the day ----
+  var AKEY="skiday.active", lastAuto=0;
+  function autosave(){
+    if(!tracking || samples.length<2) return;
+    try{
+      localStorage.setItem(AKEY, JSON.stringify({
+        startTs: samples[0][3], savedAt: Date.now(), tag: demoRunning?"Niseko demo":"",
+        samples: downsample(samples,900), maxSpeed:maxSpeed, totalDist:totalDist, vertDrop:vertDrop }));
+    }catch(e){}
+  }
+  function clearActive(){ try{ localStorage.removeItem(AKEY); }catch(e){} }
+  function checkRecover(){
+    var raw; try{ raw=JSON.parse(localStorage.getItem(AKEY)||"null"); }catch(e){ raw=null; }
+    if(!raw || !raw.samples || raw.samples.length<6 || (raw.totalDist||0)<60){ clearActive(); return false; }
+    banner("<b>Unfinished day found.</b> SkiDay saved a run in progress from "+fmtDate(raw.startTs)+
+      " ("+Math.round(raw.vertDrop||0)+" m vertical). Recover it?",
+      [{label:"Recover day",fn:function(){ recoverActive(raw); }},{label:"Discard",ghost:true,fn:clearActive}], true);
+    return true;
+  }
+  function recoverActive(raw){
+    samples=raw.samples.slice(); totalDist=raw.totalDist||0; vertDrop=raw.vertDrop||0; maxSpeed=raw.maxSpeed||0;
+    tracking=false; finishSession({tag:raw.tag||"Recovered"}); clearActive();
+  }
+
+  // ---- hemisphere-aware season + personal records ----
+  function hemi(x){ return (x.track && x.track.length && x.track[0][0]<0) ? -1 : 1; }
+  function seasonKey(ts,h){ var d=new Date(ts),m=d.getMonth()+1,y=d.getFullYear();
+    return h<0 ? (m>=6?y:y-1)          // southern (AU) ski season Jun–Oct
+               : (m>=10?y:y-1); }       // northern (JP/CN) ski season Nov–Apr
+  function inSeason(x){ var h=hemi(x); return seasonKey(x.startTs,h)===seasonKey(Date.now(),h); }
+  function computeStats(all){
+    var s={days:all.length,vertLife:0,distLife:0,maxEver:0,bestDay:0,bestRun:0,seasonVert:0,seasonDays:0};
+    all.forEach(function(x){
+      s.vertLife+=x.vertical||0; s.distLife+=x.totalDist||0;
+      if((x.maxSpeed||0)>s.maxEver) s.maxEver=x.maxSpeed;
+      if((x.vertical||0)>s.bestDay) s.bestDay=x.vertical;
+      if(x.runs) x.runs.forEach(function(r){ if(r.vert>s.bestRun) s.bestRun=r.vert; });
+      if(inSeason(x)){ s.seasonVert+=x.vertical||0; s.seasonDays++; }
+    });
+    return s;
   }
   function downsample(arr,max){ if(arr.length<=max) return arr; var out=[],step=arr.length/max; for(var i=0;i<max;i++) out.push(arr[Math.floor(i*step)]); out.push(arr[arr.length-1]); return out; }
   function saveSessions(a){
@@ -602,7 +645,18 @@
     elReportTitle.textContent="Your days"; var h="";
     if(!all.length){ h='<div class="empty">No days saved yet.<br>Tap <b style="color:#4aa8ff">Start</b> and record a run — or try the <b style="color:#4aa8ff">▶ Niseko demo</b>.</div>'; }
     else { var tv=0,td=0; all.forEach(function(s){ tv+=s.vertical; td+=s.totalDist; });
+      var st=computeStats(all);
+      var recHTML='<div class="rsec">Records</div><div class="rgrid">'+
+         rstat(fmtSpeed(st.maxEver),speedUnit(),"Fastest ever",.02)+
+         rstat(Math.round(st.bestDay),"m","Biggest day",.05)+
+         rstat(Math.round(st.bestRun),"m","Best run",.08)+
+       '</div><div class="rgrid" style="margin-top:9px">'+
+         rstat(st.seasonDays,"","This season",.11)+
+         rstat(Math.round(st.seasonVert),"m","Season vert ↓",.14)+
+         rstat(Math.round(st.vertLife),"m","Lifetime ↓",.17)+
+       '</div><div class="rsec">Days</div>';
       h+='<div class="rsub" style="margin-bottom:14px">'+all.length+' day'+(all.length>1?'s':'')+' · '+Math.round(tv)+' m vertical · '+fmtDist(td)+' '+distUnit()+'</div>';
+      h+=recHTML;
       all.forEach(function(s){ h+='<div class="daycard" data-id="'+s.id+'"><div class="dd"><div class="t">'+(s.tag?s.tag+' · ':'')+fmtDate(s.startTs)+'</div>'+
         '<div class="s">'+s.runCount+' runs · '+fmtDist(s.totalDist)+' '+distUnit()+' · '+fmtSpeed(s.maxSpeed)+' '+speedUnit()+' max</div></div>'+
         '<div class="big mono">'+Math.round(s.vertical)+'<small> m</small></div></div>'; });
@@ -671,9 +725,11 @@
   if("serviceWorker" in navigator){ window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
 
   // ---------- boot ----------
-  banner("<b>Welcome to SkiDay.</b> Allow location when iPhone asks — you'll appear on the map. "+
-    "Tap <b>🏔 Resorts</b> to jump to a mountain, <b>🚡</b> for lifts &amp; runs, <b>📅 Days</b> for saved reports, or try a full day with <b>▶ Niseko demo</b>.",
-    [{label:"Got it",ghost:true},{label:"▶ Try Niseko demo",fn:startDemo}], true);
+  if(!checkRecover()){
+    banner("<b>Welcome to SkiDay.</b> Allow location when iPhone asks — you'll appear on the map. "+
+      "Tap <b>🏔 Resorts</b> to jump to a mountain, <b>🚡</b> for lifts &amp; runs, <b>📅 Days</b> for saved reports, or try a full day with <b>▶ Niseko demo</b>.",
+      [{label:"Got it",ghost:true},{label:"▶ Try Niseko demo",fn:startDemo}], true);
+  }
   startGeo(); render(0);
 })();
 </script>
