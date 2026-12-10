@@ -195,6 +195,7 @@
   .speedleg{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:9px;margin-top:10px;font-size:10.5px;color:var(--dim)}
   .speedleg span{display:flex;align-items:center;gap:5px} .speedleg i{width:16px;height:4px;border-radius:2px;display:inline-block}
   .slopeleg{gap:7px;font-size:10px}
+  .expbadge{font-size:9px;font-weight:700;color:#0a0f1a;background:#f0a92a;padding:2px 6px;border-radius:6px;vertical-align:middle;margin-left:6px;text-transform:uppercase;letter-spacing:.04em}
   #wxCard{margin-top:14px}
   .wxrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
     background:var(--card);border:1px solid var(--stroke);border-radius:16px;padding:12px 15px}
@@ -619,15 +620,49 @@
   }
 
   // ---------- controls ----------
+  // ---------- motion stats (experimental, phone sensors) ----------
+  // Turn/carve count, airtime and peak G from DeviceMotion. iOS 13+ needs a permission grant from a
+  // user gesture (the Start tap). If unavailable or denied, we simply record no motion — gated, quiet.
+  var mOn=false, mMaxG=0, mTurns=0, mAirMs=0, mBigAir=0, mAirCur=0, mYawSign=0, mYawPeak=0, mSamples=0;
+  function resetMotion(){ mMaxG=0; mTurns=0; mAirMs=0; mBigAir=0; mAirCur=0; mYawSign=0; mYawPeak=0; mSamples=0; }
+  function onMotion(e){
+    if(!tracking) return;
+    var a=e.accelerationIncludingGravity; if(!a||a.x==null) return;
+    mSamples++;
+    var mag=Math.sqrt(a.x*a.x+a.y*a.y+a.z*a.z), g=mag/9.81, dt=(e.interval?e.interval*1000:16);
+    if(g>mMaxG) mMaxG=g;
+    // airborne = sustained near free-fall. Only count a streak once it clears ~250 ms (noise guard).
+    if(mag<2.8){ mAirCur+=dt; }
+    else if(mAirCur>0){ if(mAirCur>=250){ mAirMs+=mAirCur; if(mAirCur>mBigAir) mBigAir=mAirCur; } mAirCur=0; }
+    // turns: yaw-rate reversals after a real peak (carve rhythm). Falls back to lateral accel.
+    var r=e.rotationRate, yaw=(r&&r.alpha!=null)?r.alpha:(a.x*20);
+    if(Math.abs(yaw)>Math.abs(mYawPeak)) mYawPeak=yaw;
+    var sign=yaw>25?1:(yaw<-25?-1:0);
+    if(sign!==0){ if(mYawSign!==0 && sign!==mYawSign && Math.abs(mYawPeak)>60){ mTurns++; mYawPeak=0; } mYawSign=sign; }
+  }
+  function startMotion(){
+    if(mOn || typeof DeviceMotionEvent==="undefined") return;
+    function attach(){ mOn=true; window.addEventListener("devicemotion",onMotion); }
+    try{
+      if(typeof DeviceMotionEvent.requestPermission==="function"){
+        DeviceMotionEvent.requestPermission().then(function(res){ if(res==="granted") attach(); }).catch(function(){});
+      } else attach();
+    }catch(e){}
+  }
+  function stopMotion(){ if(mOn){ try{ window.removeEventListener("devicemotion",onMotion); }catch(e){} mOn=false; } }
+  function motionStats(){ if(mSamples<30) return null;   // too few samples to be meaningful
+    return { turns:mTurns, maxG:Math.round(mMaxG*10)/10, airMs:Math.round(mAirMs), bigAir:Math.round(mBigAir) }; }
+
   function setTracking(on){
     tracking=on;
     try{ if(navigator.vibrate) navigator.vibrate(on?30:[20,30,20]); }catch(e){}
     if(on){
       maxSpeed=0; totalDist=0; vertDrop=0; prevSmoothAlt=null; speedEMA=0; samples=[]; pts=[]; lastAuto=0;
+      resetMotion(); mAirCur=0; startMotion();
       trackLine.setLatLngs([]).addTo(map); trackGlow.setLatLngs([]).addTo(map);
       elGo.textContent="Stop"; elGo.classList.add("stop"); elSub.textContent="Recording… ski!"; elHeroSub.classList.add("rec");
       keepAwake(true);
-    } else { elGo.textContent="Start"; elGo.classList.remove("stop"); elHeroSub.classList.remove("rec"); keepAwake(false); clearActive(); }
+    } else { elGo.textContent="Start"; elGo.classList.remove("stop"); elHeroSub.classList.remove("rec"); keepAwake(false); clearActive(); stopMotion(); }
   }
   elGo.onclick=function(){ if(demoRunning){ stopDemo(); return; } if(tracking){ setTracking(false); finishSession({}); } else setTracking(true); };
   elRecenter.onclick=function(){ follow=true; elRecenter.classList.add("on"); elRecenter.setAttribute("aria-pressed","true");
@@ -826,7 +861,7 @@
     var track=downsample(s.map(function(p){ return [p[0],p[1],p[2],p[3]-startTs,p[4]]; }),400);
     return { id:endTs, tag:tag||"", startTs:startTs, endTs:endTs, durationMs:endTs-startTs, movingMs:movingMs,
       vertical:Math.round(vertical||vertDrop), runCount:runs.length, runs:runs, maxSpeed:maxSpeed, avgSpeed:avg,
-      totalDist:Math.round(totalDist), altMin:isFinite(altMin)?Math.round(altMin):0, altMax:isFinite(altMax)?Math.round(altMax):0, track:track };
+      totalDist:Math.round(totalDist), altMin:isFinite(altMin)?Math.round(altMin):0, altMax:isFinite(altMax)?Math.round(altMax):0, track:track, motion:motionStats() };
   }
   function finishSession(opts){
     opts=opts||{};
@@ -999,6 +1034,12 @@
         rstat(s.vertical,"m","Vertical ↓",.02)+rstat(s.runCount,"","Runs",.06)+rstat(fmtSpeed(s.maxSpeed),speedUnit(),"Max speed",.1)+
         rstat(fmtDist(s.totalDist),distUnit(),"Distance",.14)+rstat(fmtSpeed(s.avgSpeed),speedUnit(),"Avg speed",.18)+rstat(fmtDur(s.movingMs),"","On snow",.22)+
       '</div>';
+    if(s.motion){ var mo=s.motion;
+      h+='<div class="rsec">Motion <span class="expbadge">experimental</span></div><div class="rgrid">'+
+        rstat(mo.turns,"","Turns",.02)+rstat((mo.maxG||0).toFixed(1),"G","Peak force",.05)+
+        rstat((mo.airMs/1000).toFixed(1),"s","Airtime",.08)+'</div>'+
+        (mo.bigAir>=300?'<div class="rsub" style="margin-top:6px">Biggest air '+(mo.bigAir/1000).toFixed(1)+' s · from phone sensors, rough</div>':'');
+    }
     h+='<div id="wxCard">'+weatherHTML(s)+'</div>';
     h+='<div class="rsec">Elevation</div><div class="rcard">'+elevSVG(s.track)+
        '<div class="rsub" style="margin:9px 0 0;display:flex;justify-content:space-between"><span>Top '+s.altMax+' m</span><span>Base '+s.altMin+' m</span></div></div>';
