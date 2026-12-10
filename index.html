@@ -77,6 +77,7 @@
   .chip:active{transform:scale(.95)}
   #demoBtn{top:calc(var(--safe-t) + 46px)} #demoBtn .pt{color:var(--accent)}
   #daysBtn{top:calc(var(--safe-t) + 88px)}
+  #resortsBtn{top:calc(var(--safe-t) + 130px)}
 
   /* ---- hero speed ---- */
   #hero{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 70px);z-index:500;text-align:center;
@@ -134,6 +135,21 @@
   .legend span{display:flex;align-items:center;gap:7px;margin:3px 0}
   .legend i{width:15px;height:3px;border-radius:2px;display:inline-block}
 
+  /* ---- resort picker rows ---- */
+  .rrow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--stroke);
+    border-radius:16px;padding:13px 15px;margin-bottom:9px;cursor:pointer;
+    transition:transform .12s var(--ease),border-color .2s var(--ease),background .2s var(--ease);
+    animation:enter .45s var(--enter) both}
+  .rrow:active{transform:scale(.985)} @media(hover:hover){.rrow:hover{border-color:var(--stroke-strong)}}
+  .rrow .flag{font-size:23px;flex:none;width:30px;text-align:center;line-height:1}
+  .rrow .rn{flex:1;min-width:0} .rrow .rn .t{font-weight:600;letter-spacing:-.01em}
+  .rrow .rn .s{color:var(--dim);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rrow .gov{color:var(--dim2);font-size:20px;flex:none;font-weight:600}
+  .resortPin{display:flex;align-items:center;gap:5px;background:var(--panel-solid);color:var(--txt);
+    border:1px solid var(--stroke-strong);padding:4px 10px 4px 8px;border-radius:999px;font-size:12px;font-weight:600;
+    white-space:nowrap;box-shadow:var(--shadow-sm);transform:translateY(-7px)}
+  .resortPin b{color:var(--accent)}
+
   /* ---- report / history overlay ---- */
   #report{position:fixed;inset:0;z-index:800;background:linear-gradient(180deg,#0a1120 0%,#070b14 100%);
     display:flex;flex-direction:column;padding-top:calc(var(--safe-t) + 12px);
@@ -186,6 +202,7 @@
 
   <button id="demoBtn" class="chip" data-enter style="animation-delay:.05s"><span class="pt">▶</span> Niseko demo</button>
   <button id="daysBtn" class="chip" data-enter style="animation-delay:.12s">📅 Days</button>
+  <button id="resortsBtn" class="chip" data-enter style="animation-delay:.19s">🏔 Resorts</button>
 
   <div id="hero" data-enter>
     <div id="spd" class="mono">0<span class="u">km/h</span></div>
@@ -228,7 +245,7 @@
 
   // ---------- state ----------
   var tracking=false, watchId=null, follow=true;
-  var map, youMarker, youAccuracy, trackGlow, trackLine, pistesLayer=null, pistesOn=false;
+  var map, youMarker, youAccuracy, trackGlow, trackLine, pistesLayer=null, pistesOn=false, resortMarker=null;
   var pts=[], lastFix=null, samples=[];
   var maxSpeed=0, totalDist=0, vertDrop=0, curAlt=null;
   var dispPos=null, speedEMA=0, prevSmoothAlt=null, haveFirstFix=false;
@@ -240,7 +257,7 @@
       elMax=$("vMax"), elAlt=$("vAlt"), elVert=$("vVert"), elDist=$("vDist"),
       elGps=$("gps"), elGpsTxt=$("gpsTxt"), elGo=$("go"), elRecenter=$("recenter"),
       elPistes=$("pistes"), elBanner=$("banner"), elLegend=$("legend"), elDemo=$("demoBtn"),
-      elDays=$("daysBtn"), elReport=$("report"), elReportBody=$("reportBody"),
+      elDays=$("daysBtn"), elResortsBtn=$("resortsBtn"), elReport=$("report"), elReportBody=$("reportBody"),
       elReportTitle=$("reportTitle"), elReportClose=$("reportClose");
 
   // ---------- map ----------
@@ -368,6 +385,70 @@
     } else { if(pistesLayer) map.removeLayer(pistesLayer); elPistes.classList.remove("on"); elLegend.classList.remove("show"); }
   }
 
+  // ---------- resort picker (jump the map to a mountain + show its lifts/runs) ----------
+  // Centre coords looked up from OpenStreetMap / Wikipedia / snow-forecast (Dec 2026); the
+  // runs themselves come from the OpenSnowMap pistes overlay, so a tap lands on real geometry.
+  var RESORTS=[
+    {c:"🇯🇵 Japan", flag:"🇯🇵", list:[
+      {n:"Niseko United", r:"Hokkaido · 4 interlinked areas", lat:42.8700, lng:140.6620, z:13},
+      {n:"Rusutsu Resort", r:"Hokkaido · tree runs", lat:42.7330, lng:140.8830, z:13},
+      {n:"Furano", r:"Hokkaido · dry powder", lat:43.3400, lng:142.3600, z:13},
+      {n:"Hakuba (Happo-One)", r:"Nagano · '98 Olympics", lat:36.6981, lng:137.8619, z:13},
+      {n:"Nozawa Onsen", r:"Nagano · onsen village", lat:36.9200, lng:138.4600, z:14},
+      {n:"Zao Onsen", r:"Yamagata · snow monsters", lat:38.1440, lng:140.4400, z:13}
+    ]},
+    {c:"🇦🇺 Australia", flag:"🇦🇺", list:[
+      {n:"Thredbo", r:"NSW · biggest vertical", lat:-36.5047, lng:148.3056, z:13},
+      {n:"Perisher", r:"NSW · largest in AU", lat:-36.4000, lng:148.4100, z:13},
+      {n:"Mt Buller", r:"Victoria · closest to Melbourne", lat:-37.1330, lng:146.4170, z:14},
+      {n:"Falls Creek", r:"Victoria · ski-in village", lat:-36.8700, lng:147.2700, z:13},
+      {n:"Mt Hotham", r:"Victoria · steep & deep", lat:-36.9753, lng:147.1328, z:13}
+    ]},
+    {c:"🇨🇳 China", flag:"🇨🇳", list:[
+      {n:"Yabuli", r:"Heilongjiang · largest in China", lat:44.7815, lng:128.4502, z:13},
+      {n:"Chongli (Genting / Secret Garden)", r:"Hebei · 2022 Olympic snow zone", lat:40.9224, lng:115.4471, z:13},
+      {n:"Wanda Changbaishan", r:"Jilin · destination resort", lat:42.1756, lng:127.4842, z:12}
+    ]}
+  ];
+
+  function openResorts(){
+    elReportTitle.textContent="Resorts";
+    var h='<div class="rsub" style="margin-bottom:14px">Tap a mountain to fly there and turn on its lifts &amp; runs. '+
+          'Pick <b>◎ Follow me</b> any time to jump back to your location.</div>';
+    RESORTS.forEach(function(g){
+      h+='<div class="rsec">'+g.c+'</div>';
+      g.list.forEach(function(r,i){
+        h+='<div class="rrow" style="animation-delay:'+(i*0.03).toFixed(2)+'s" '+
+           'data-lat="'+r.lat+'" data-lng="'+r.lng+'" data-z="'+r.z+'" data-n="'+r.n.replace(/"/g,'&quot;')+'">'+
+           '<span class="flag">'+g.flag+'</span>'+
+           '<div class="rn"><div class="t">'+r.n+'</div><div class="s">'+r.r+'</div></div>'+
+           '<span class="gov">›</span></div>';
+      });
+    });
+    elReportBody.innerHTML=h; elReportBody.scrollTop=0; elReport.classList.add("show");
+    Array.prototype.forEach.call(elReportBody.querySelectorAll(".rrow"),function(el){
+      el.onclick=function(){
+        flyToResort(+el.getAttribute("data-lat"),+el.getAttribute("data-lng"),+el.getAttribute("data-z"),el.getAttribute("data-n"));
+      };
+    });
+  }
+
+  function flyToResort(lat,lng,z,name){
+    closeReport();
+    if(!pistesOn) togglePistes();                 // show the lifts/runs for the mountain
+    follow=false; elRecenter.classList.remove("on");   // don't let the next GPS fix yank us back
+    if(!resortMarker){
+      resortMarker=L.marker([lat,lng],{interactive:false,keyboard:false,
+        icon:L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,0],html:""})});
+    }
+    resortMarker.setIcon(L.divIcon({className:"",iconSize:[1,1],iconAnchor:[1,22],
+      html:'<div class="resortPin"><b>🏔</b>'+(name||"").replace(/</g,"&lt;")+'</div>'}));
+    resortMarker.setLatLng([lat,lng]).addTo(map);
+    map.flyTo([lat,lng],z,{animate:true,duration:.9});
+    banner("<b>"+(name||"Resort").replace(/</g,"&lt;")+"</b><br>Lifts &amp; runs are on. Tap <b>◎</b> to return to your location.");
+    if(bTimer) clearTimeout(bTimer); bTimer=setTimeout(hideBanner,3600);
+  }
+
   // ---------- controls ----------
   function setTracking(on){
     tracking=on;
@@ -379,11 +460,14 @@
     } else { elGo.textContent="Start"; elGo.classList.remove("stop"); elHeroSub.classList.remove("rec"); keepAwake(false); }
   }
   elGo.onclick=function(){ if(demoRunning){ stopDemo(); return; } if(tracking){ setTracking(false); finishSession({}); } else setTracking(true); };
-  elRecenter.onclick=function(){ follow=true; elRecenter.classList.add("on"); if(lastFix) map.setView([lastFix.lat,lastFix.lng],Math.max(map.getZoom(),16),{animate:true}); };
+  elRecenter.onclick=function(){ follow=true; elRecenter.classList.add("on");
+    if(resortMarker){ map.removeLayer(resortMarker); }
+    if(lastFix) map.setView([lastFix.lat,lastFix.lng],Math.max(map.getZoom(),16),{animate:true}); };
   elPistes.onclick=togglePistes;
   elSpd.parentElement.addEventListener("click",function(){ useMiles=!useMiles; render(speedEMA); });
   elDemo.onclick=function(){ demoRunning?stopDemo():startDemo(); };
   elDays.onclick=openHistory;
+  elResortsBtn.onclick=openResorts;
   elReportClose.onclick=closeReport;
 
   // ---------- wake lock ----------
