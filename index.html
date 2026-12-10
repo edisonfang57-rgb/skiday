@@ -223,6 +223,18 @@
     font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
   .wrapfav b{display:block;font-size:22px;font-weight:800;color:var(--txt);text-transform:none;letter-spacing:-.01em;margin-top:4px}
   .wrapfav span{display:block;font-size:12px;margin-top:3px;text-transform:none}
+  .badges{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .badge{background:var(--card);border:1px solid var(--stroke);border-radius:14px;padding:12px 8px 11px;text-align:center;
+    opacity:.5;filter:grayscale(.7);transition:opacity .2s,filter .2s}
+  .badge.got{opacity:1;filter:none;border-color:rgba(74,168,255,.35);box-shadow:0 6px 16px rgba(74,168,255,.14)}
+  .badge .bi{font-size:26px;line-height:1}
+  .badge .bn{font-size:12px;font-weight:700;color:var(--txt);margin-top:6px}
+  .badge .bd{font-size:9.5px;color:var(--dim);margin-top:2px;line-height:1.25}
+  .badge .bp{height:3px;border-radius:2px;background:var(--stroke);margin-top:7px;overflow:hidden}
+  .badge .bp i{display:block;height:100%;background:var(--accent);border-radius:2px}
+  .passport{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:12px}
+  .passport .plab{font-size:11px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;margin-right:2px}
+  .pchip{font-size:11px;font-weight:600;color:var(--txt);background:var(--card);border:1px solid var(--stroke);padding:4px 10px;border-radius:999px}
   .segtoggle{display:inline-flex;gap:2px;margin-bottom:12px;padding:3px;border-radius:12px;background:var(--card);border:1px solid var(--stroke)}
   .segb{font-size:12px;font-weight:600;padding:6px 16px;border-radius:9px;background:transparent;border:0;color:var(--dim);min-height:30px}
   .segb.on{background:var(--glass-strong);color:var(--txt);box-shadow:var(--shadow-sm)}
@@ -737,6 +749,41 @@
     w.season=h<0?(""+y):(y+"/"+(""+(y+1)).slice(2));
     return w;
   }
+
+  // ---- badges, streaks & resort passport (on-device, playful) ----
+  function resortName(s){ return (s.tag&&s.tag!=="Niseko demo")?s.tag:(s.track&&s.track.length?nearestResort(s.track[0][0],s.track[0][1]):""); }
+  function computeBadges(all){
+    var st=computeStats(all), res={};
+    all.forEach(function(s){ var rn=resortName(s); if(rn) res[rn]=1; });
+    var resorts=Object.keys(res), nR=resorts.length;
+    var dates={}; all.forEach(function(s){ dates[dayISO(s.startTs)]=1; });
+    var keys=Object.keys(dates).sort(), longest=0,cur=0,prev=null;
+    keys.forEach(function(k){ if(prev){ cur=(Math.round((new Date(k)-new Date(prev))/86400000)===1)?cur+1:1; } else cur=1; if(cur>longest)longest=cur; prev=k; });
+    var kmh=st.maxEver*3.6;
+    var badges=[
+      {i:"⛷️",n:"First tracks",d:"Record your first day",e:all.length>=1,p:Math.min(1,all.length/1)},
+      {i:"🏔️",n:"Vertical K",d:"1,000 m in one day",e:st.bestDay>=1000,p:Math.min(1,st.bestDay/1000)},
+      {i:"💨",n:"Ton-up",d:"Hit 100 km/h",e:kmh>=100,p:Math.min(1,kmh/100)},
+      {i:"📅",n:"Regular",d:"5 days on snow",e:st.days>=5,p:Math.min(1,st.days/5)},
+      {i:"🎿",n:"Season rider",d:"25 days on snow",e:st.days>=25,p:Math.min(1,st.days/25)},
+      {i:"🗻",n:"Everest",d:"8,848 m lifetime",e:st.vertLife>=8848,p:Math.min(1,st.vertLife/8848)},
+      {i:"🏂",n:"Big mountain",d:"50,000 m lifetime",e:st.vertLife>=50000,p:Math.min(1,st.vertLife/50000)},
+      {i:"🔥",n:"On a streak",d:"3 days in a row",e:longest>=3,p:Math.min(1,longest/3)},
+      {i:"🌏",n:"Passport",d:"3 different resorts",e:nR>=3,p:Math.min(1,nR/3)}
+    ];
+    return {badges:badges,resorts:resorts,nResorts:nR,streak:longest};
+  }
+  function badgesHTML(all){
+    var b=computeBadges(all), got=0; b.badges.forEach(function(x){ if(x.e)got++; });
+    var h='<div class="rsec">Badges · '+got+'/'+b.badges.length+'</div><div class="badges">';
+    b.badges.forEach(function(x){
+      h+='<div class="badge'+(x.e?' got':'')+'"><div class="bi">'+x.i+'</div><div class="bn">'+x.n+'</div><div class="bd">'+x.d+'</div>'+
+         (!x.e&&x.p!=null?'<div class="bp"><i style="width:'+Math.round(x.p*100)+'%"></i></div>':'')+'</div>'; });
+    h+='</div>';
+    if(b.nResorts){ h+='<div class="passport"><span class="plab">🌏 Passport · '+b.nResorts+'</span>'+
+      b.resorts.map(function(r){ return '<span class="pchip">'+r+'</span>'; }).join("")+'</div>'; }
+    return h;
+  }
   function saveSessions(a){
     try{ localStorage.setItem("skiday.sessions",JSON.stringify(a)); return true; }
     catch(e){ for(var i=0;i<a.length;i++){ if(a[i].track&&a[i].track.length>60) a[i].track=downsample(a[i].track,60); }
@@ -1049,6 +1096,7 @@
       h+='<div class="rsub" style="margin-bottom:14px">'+all.length+' day'+(all.length>1?'s':'')+' · '+Math.round(tv)+' m vertical · '+fmtDist(td)+' '+distUnit()+'</div>';
       h+=recHTML;
       h+='<button id="rWrapped" class="wrapbtn">🎁 SkiDay Wrapped — your season recap</button>';
+      h+=badgesHTML(all);
       // segments — runs you've ridden more than once
       var segs=computeSegments(all);
       if(segs.length){
