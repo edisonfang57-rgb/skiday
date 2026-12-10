@@ -1,5 +1,5 @@
 /* SkiDay service worker — offline-first app shell + cached map tiles */
-const VERSION = "skiday-v1";
+const VERSION = "skiday-v2";
 const SHELL = VERSION + "-shell";
 const LIB   = VERSION + "-lib";
 const TILES = VERSION + "-tiles";
@@ -43,7 +43,7 @@ self.addEventListener("activate", (e) => {
 });
 
 function isTile(url) {
-  return /tile\.openstreetmap\.org/.test(url) || /\.tile\./.test(url);
+  return /tile\.openstreetmap\.org/.test(url) || /\.tile\./.test(url) || /opensnowmap\.org/.test(url);
 }
 function isLib(url) {
   return url.indexOf("unpkg.com/leaflet") !== -1 || url.indexOf("cdn.jsdelivr.net") !== -1;
