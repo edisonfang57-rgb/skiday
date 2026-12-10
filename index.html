@@ -74,7 +74,7 @@
   /* ---- top-left chips ---- */
   .chip{position:fixed;left:calc(var(--safe-l) + 14px);z-index:600;pointer-events:auto;
     background:var(--panel);color:var(--txt);border:1px solid var(--stroke);
-    font-size:12px;font-weight:600;padding:7px 12px;border-radius:999px;display:flex;align-items:center;gap:6px;
+    font-size:12px;font-weight:600;padding:9px 13px;border-radius:999px;display:flex;align-items:center;gap:6px;min-height:20px;
     backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--shadow-sm);
     transition:transform var(--m,.15s) var(--ease),background .2s var(--ease)}
   .chip:active{transform:scale(.95)}
@@ -268,9 +268,9 @@
 
   <div id="ctl" data-enter style="animation-delay:.16s">
     <button id="go">Start</button>
-    <button id="pistes" class="iconbtn" title="Lifts &amp; runs">🚡</button>
-    <button id="topo" class="iconbtn" title="Terrain map">⛰</button>
-    <button id="recenter" class="iconbtn on" title="Follow me">◎</button>
+    <button id="pistes" class="iconbtn" title="Lifts &amp; runs" aria-label="Lifts and runs" aria-pressed="false">🚡</button>
+    <button id="topo" class="iconbtn" title="Terrain map" aria-label="Terrain map" aria-pressed="false">⛰</button>
+    <button id="recenter" class="iconbtn on" title="Follow me" aria-label="Follow me" aria-pressed="true">◎</button>
   </div>
 
   <div id="banner"></div>
@@ -318,7 +318,7 @@
   youAccuracy=L.circle([42.86,140.70],{radius:0,color:"#2f9bff",weight:1,fillColor:"#2f9bff",fillOpacity:.1,interactive:false});
   trackGlow=L.polyline([],{color:"#4aa8ff",weight:11,opacity:.18,lineCap:"round",lineJoin:"round"});
   trackLine=L.polyline([],{color:"#6fc0ff",weight:4.5,opacity:.98,lineCap:"round",lineJoin:"round"});
-  map.on("dragstart",function(){ if(follow){follow=false;elRecenter.classList.remove("on");}});
+  map.on("dragstart",function(){ if(follow){follow=false;elRecenter.classList.remove("on");elRecenter.setAttribute("aria-pressed","false");}});
 
   // ---------- helpers ----------
   var bTimer=null, bannerSticky=false;
@@ -364,6 +364,11 @@
     if(acc>60 && haveFirstFix) return;                    // drop junk fixes
     if(c.altitude!=null && !isNaN(c.altitude)) curAlt=c.altitude;
 
+    // ---- GPS-loss bridging: after a dropout, don't count the catch-up jump as a teleport ----
+    var gap=false;
+    if(lastFix){ var dtg=(p.timestamp-lastFix.t)/1000, jmp=haversine([lastFix.lat,lastFix.lng],[c.latitude,c.longitude]);
+      if(dtg>6 || (dtg>0 && jmp/dtg>55)) gap=true; }   // >6s gap, or implied >55 m/s (not skiing)
+
     // ---- smooth, drift-resistant position ----
     if(dispPos==null){ dispPos=raw; }
     else {
@@ -391,7 +396,7 @@
     var shown=speedEMA<0.3?0:speedEMA;
 
     if(tracking){
-      var good=acc<ACC_GOOD;
+      var good=acc<ACC_GOOD && !gap;
       if(good && shown>maxSpeed){ maxSpeed=shown; heroPop(); }
       if(lastFix && good){ var step=haversine([lastFix.lat,lastFix.lng],here); if(step>Math.max(5,acc*0.5)) totalDist+=step; }
       if(good && c.altitude!=null && !isNaN(c.altitude)){
@@ -430,6 +435,7 @@
       if(!pistesLayer){ pistesLayer=L.tileLayer("https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png",{maxZoom:18,crossOrigin:true,attribution:'pistes &copy; OpenSnowMap.org'}); pistesLayer.setZIndex(5); }
       pistesLayer.addTo(map); elPistes.classList.add("on"); elLegend.classList.add("show");
     } else { if(pistesLayer) map.removeLayer(pistesLayer); elPistes.classList.remove("on"); elLegend.classList.remove("show"); }
+    elPistes.setAttribute("aria-pressed", pistesOn?"true":"false");
   }
 
   // ---------- terrain (topo) basemap toggle ----------
@@ -439,6 +445,7 @@
       if(!baseTopo){ baseTopo=L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,subdomains:"abc",crossOrigin:true,attribution:'&copy; OpenTopoMap (CC-BY-SA)'}); baseTopo.setZIndex(1); }
       baseTopo.addTo(map); if(baseOSM) map.removeLayer(baseOSM); elTopo.classList.add("on");
     } else { if(baseTopo) map.removeLayer(baseTopo); baseOSM.addTo(map); elTopo.classList.remove("on"); }
+    elTopo.setAttribute("aria-pressed", topoOn?"true":"false");
   }
 
   // ---------- resort picker (jump the map to a mountain + show its lifts/runs) ----------
@@ -514,7 +521,7 @@
   function flyToResort(lat,lng,z,name){
     closeReport();
     if(!pistesOn) togglePistes();                 // show the lifts/runs for the mountain
-    follow=false; elRecenter.classList.remove("on");   // don't let the next GPS fix yank us back
+    follow=false; elRecenter.classList.remove("on"); elRecenter.setAttribute("aria-pressed","false");   // don't let the next GPS fix yank us back
     if(!resortMarker){
       resortMarker=L.marker([lat,lng],{interactive:false,keyboard:false,
         icon:L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,0],html:""})});
@@ -539,7 +546,7 @@
     } else { elGo.textContent="Start"; elGo.classList.remove("stop"); elHeroSub.classList.remove("rec"); keepAwake(false); clearActive(); }
   }
   elGo.onclick=function(){ if(demoRunning){ stopDemo(); return; } if(tracking){ setTracking(false); finishSession({}); } else setTracking(true); };
-  elRecenter.onclick=function(){ follow=true; elRecenter.classList.add("on");
+  elRecenter.onclick=function(){ follow=true; elRecenter.classList.add("on"); elRecenter.setAttribute("aria-pressed","true");
     if(resortMarker){ map.removeLayer(resortMarker); }
     if(lastFix) map.setView([lastFix.lat,lastFix.lng],Math.max(map.getZoom(),16),{animate:true}); };
   elPistes.onclick=togglePistes;
@@ -883,7 +890,7 @@
     if(watchId!=null){ navigator.geolocation.clearWatch(watchId); watchId=null; }
     haveFirstFix=false; dispPos=null; lastFix=null; curAlt=null; speedEMA=0;
     elDemo.innerHTML='<span class="pt">■</span> Stop demo';
-    if(!pistesOn) togglePistes(); follow=true; elRecenter.classList.add("on");
+    if(!pistesOn) togglePistes(); follow=true; elRecenter.classList.add("on"); elRecenter.setAttribute("aria-pressed","true");
     map.setView([42.8762,140.6688],14,{animate:true}); setTracking(true); elSub.textContent="Niseko demo — simulated day";
     var frames=buildDemoFrames(),i=0,t0=Date.now();
     demoTimer=setInterval(function(){ if(i>=frames.length){ finishDemo(); return; }
@@ -897,7 +904,7 @@
   function finishDemo(){
     clearInterval(demoTimer); demoTimer=null; setTracking(false); demoRunning=false;
     elDemo.innerHTML='<span class="pt">▶</span> Niseko demo';
-    if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.18)); follow=false; elRecenter.classList.remove("on");
+    if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.18)); follow=false; elRecenter.classList.remove("on"); elRecenter.setAttribute("aria-pressed","false");
     finishSession({tag:"Niseko demo"});
     setTimeout(function(){ if(!demoRunning){ haveFirstFix=false; dispPos=null; startGeo(); } },400);
   }
@@ -910,6 +917,28 @@
   // ---------- service worker ----------
   if("serviceWorker" in navigator){ window.addEventListener("load",function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); }); }
 
+  // ---------- add to home screen ----------
+  // A PWA only feels like an app, and only truly works offline, once it's on the home screen.
+  // Android/Chrome fire beforeinstallprompt so we can offer a real button; iOS Safari can't be
+  // triggered programmatically, so there we just show the manual Share -> Add to Home Screen tip.
+  var deferredPrompt=null;
+  window.addEventListener("beforeinstallprompt",function(e){ e.preventDefault(); deferredPrompt=e; });
+  function isStandalone(){ try{ return window.matchMedia("(display-mode: standalone)").matches || navigator.standalone===true; }catch(e){ return false; } }
+  function dismissA2HS(){ try{ localStorage.setItem("skiday.a2hs","1"); }catch(e){} }
+  function maybeA2HS(){
+    if(isStandalone()) return;                                   // already installed
+    if(elBanner.classList.contains("show")) return;              // don't stomp another banner
+    try{ if(localStorage.getItem("skiday.a2hs")) return; }catch(e){}
+    if(deferredPrompt){                                          // Android / Chrome: real install
+      banner("<b>Add SkiDay to your home screen</b> for a full-screen app that works offline on the mountain.",
+        [{label:"Not now",ghost:true,fn:dismissA2HS},
+         {label:"Add app",fn:function(){ dismissA2HS(); deferredPrompt.prompt(); deferredPrompt=null; }}], true);
+    } else if(/iphone|ipad|ipod/i.test(navigator.userAgent)){    // iOS Safari: manual tip only
+      banner("<b>Add SkiDay to your home screen:</b> tap the <b>Share</b> button at the bottom, then <b>Add to Home Screen</b>. It opens full-screen and works with no signal.",
+        [{label:"Got it",ghost:true,fn:dismissA2HS}], true);
+    }
+  }
+
   // ---------- boot ----------
   if(!checkRecover()){
     banner("<b>Welcome to SkiDay.</b> Allow location when iPhone asks — you'll appear on the map. "+
@@ -917,6 +946,7 @@
       [{label:"Got it",ghost:true},{label:"▶ Try Niseko demo",fn:startDemo}], true);
   }
   startGeo(); render(0);
+  setTimeout(maybeA2HS, 14000);   // after the welcome banner has had its moment
 })();
 </script>
 </body>
