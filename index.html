@@ -23,8 +23,11 @@
 <style>
   :root{
     --bg:#070b14; --bg2:#0c1526;
-    --panel:rgba(14,22,40,.72); --panel-solid:#0d1526; --card:rgba(255,255,255,.055);
-    --stroke:rgba(255,255,255,.09); --stroke-strong:rgba(255,255,255,.16);
+    --panel:linear-gradient(158deg, rgba(38,52,86,.60), rgba(11,19,37,.54)); --panel-solid:#0b1324; --card:rgba(255,255,255,.06);
+    --glass-strong:linear-gradient(158deg, rgba(48,64,104,.82), rgba(12,20,40,.76));
+    --stroke:rgba(255,255,255,.10); --stroke-strong:rgba(255,255,255,.20);
+    --spec:inset 0 1px 0 rgba(255,255,255,.24), inset 0 -1px 0 rgba(0,0,0,.18);
+    --blur:blur(20px) saturate(1.6);
     --txt:#eef4ff; --dim:#8ea3c4; --dim2:#61738f;
     --accent:#4aa8ff; --accent-ink:#06203f; --violet:#7c5cff; --go:#1fcb80; --stop:#ff5d5d; --amber:#ffb53d;
     --ease:cubic-bezier(.2,.8,.2,1); --enter:cubic-bezier(.22,1,.36,1);
@@ -80,12 +83,12 @@
   #resortsBtn{top:calc(var(--safe-t) + 130px)}
 
   /* ---- hero speed ---- */
-  #hero{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 150px);z-index:500;text-align:center;
-    pointer-events:none;padding:12px 0 16px;
-    background:radial-gradient(135% 100% at 50% 44%, rgba(7,11,20,.78) 0%, rgba(7,11,20,.44) 46%, rgba(7,11,20,0) 76%);
-    text-shadow:0 2px 22px rgba(0,0,0,.85);transition:transform .3s var(--ease)}
+  #hero{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 148px);z-index:500;text-align:center;
+    pointer-events:none;padding:4px 0 10px;text-shadow:0 2px 16px rgba(0,0,0,.7);transition:transform .3s var(--ease)}
   #hero.hit{animation:pop .45s var(--ease)}
-  #spd{font-size:82px;line-height:.88;font-weight:700;letter-spacing:-.045em;pointer-events:auto;cursor:pointer;display:inline-block}
+  #spd{font-size:78px;line-height:1;font-weight:700;letter-spacing:-.045em;pointer-events:auto;cursor:pointer;display:inline-block;
+    padding:6px 26px 9px;border-radius:32px;background:var(--glass-strong);border:1px solid var(--stroke-strong);
+    backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--shadow),var(--spec)}
   #spd .u{font-size:21px;font-weight:600;color:var(--dim);margin-left:7px;letter-spacing:-.01em;font-family:"Geist"}
   #heroSub{margin-top:7px;font-size:13px;color:var(--dim);font-weight:500;text-shadow:0 1px 8px rgba(0,0,0,.9);
     display:flex;align-items:center;justify-content:center;gap:7px}
@@ -111,7 +114,7 @@
     font-size:17px;padding:17px;cursor:pointer;transition:transform .09s var(--ease),background .25s var(--ease),box-shadow .25s var(--ease)}
   @media (hover:hover){button:hover{transform:translateY(-1px)}}
   button:active{transform:translateY(1px) scale(.985)}
-  #go{flex:1;background:linear-gradient(180deg,#27d98a,#13a866);box-shadow:0 8px 22px rgba(25,203,128,.32)}
+  #go{flex:1;background:linear-gradient(180deg,#2be294,#12a864);box-shadow:0 8px 22px rgba(25,203,128,.34),inset 0 1px 0 rgba(255,255,255,.35)}
   #go.stop{background:linear-gradient(180deg,#ff6e6e,#dd3b3b);box-shadow:0 8px 22px rgba(255,93,93,.32)}
   .iconbtn{flex:0 0 56px;background:var(--panel);border:1px solid var(--stroke);font-size:20px;padding:17px 0;
     backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--shadow-sm)}
@@ -119,9 +122,10 @@
 
   /* ---- banner ---- */
   #banner{position:fixed;left:50%;top:calc(var(--safe-t) + 104px);transform:translateX(-50%) translateY(-6px);
-    z-index:700;max-width:90%;width:max-content;background:var(--panel-solid);border:1px solid var(--stroke-strong);
-    padding:13px 16px;border-radius:16px;font-size:13.5px;line-height:1.5;color:var(--txt);
-    box-shadow:var(--shadow);opacity:0;pointer-events:none;text-align:center;transition:opacity .22s var(--ease),transform .22s var(--enter)}
+    z-index:700;max-width:90%;width:max-content;background:var(--glass-strong);border:1px solid var(--stroke-strong);
+    backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);
+    padding:14px 17px;border-radius:18px;font-size:13.5px;line-height:1.5;color:var(--txt);
+    box-shadow:var(--shadow),var(--spec);opacity:0;pointer-events:none;text-align:center;transition:opacity .22s var(--ease),transform .22s var(--enter)}
   #banner.show{opacity:1;transform:translateX(-50%) translateY(0);pointer-events:auto}
   #banner b{color:var(--accent)}
   #banner .row{display:flex;gap:8px;justify-content:center;margin-top:11px;flex-wrap:wrap}
@@ -153,7 +157,12 @@
   .resortPin b{color:var(--accent)}
 
   /* ---- report / history overlay ---- */
-  #report{position:fixed;inset:0;z-index:800;background:linear-gradient(180deg,#0a1120 0%,#070b14 100%);
+  #report{position:fixed;inset:0;z-index:800;
+    background:
+      radial-gradient(100% 55% at 12% 0%, rgba(46,86,150,.34), transparent 62%),
+      radial-gradient(90% 55% at 100% 8%, rgba(120,76,200,.30), transparent 60%),
+      radial-gradient(120% 70% at 50% 120%, rgba(30,160,150,.18), transparent 60%),
+      linear-gradient(180deg,#0a1322 0%,#060a12 100%);
     display:flex;flex-direction:column;padding-top:calc(var(--safe-t) + 12px);
     transform:translateY(100%);transition:transform .32s var(--enter);pointer-events:none}
   #report.show{transform:none;pointer-events:auto}
@@ -192,6 +201,11 @@
   #reportFoot .danger{color:#ff9a9a;border-color:rgba(255,93,93,.4)}
   #reportFoot .danger.armed{background:var(--stop);color:#fff;border-color:transparent}
   svg.graph{width:100%;height:132px;display:block}
+
+  /* ---- liquid-glass specular highlight on all floating panels ---- */
+  #gps,.chip,.iconbtn,.legend,.leaflet-control-zoom a{box-shadow:var(--shadow-sm),var(--spec)!important}
+  .cell{box-shadow:var(--spec)}
+  .rrow,.daycard,.rstat,.rcard{box-shadow:var(--spec)}
 
   @media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.05ms!important}}
 </style>
