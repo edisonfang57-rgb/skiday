@@ -203,6 +203,15 @@
   .wxstats{display:flex;align-items:center;gap:13px;font-size:12px;color:var(--dim)}
   .wxstats span{display:flex;align-items:center;gap:4px}
   .wxload{justify-content:center;color:var(--dim);font-size:12px;text-align:center}
+  .segcard{background:var(--card);border:1px solid var(--stroke);border-radius:15px;padding:12px 15px;margin-bottom:9px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .segtop{min-width:0} .segn{font-size:14px;font-weight:700;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .segmeta{font-size:11px;color:var(--dim);margin-top:2px}
+  .segtimes{display:flex;align-items:center;gap:13px;flex:none}
+  .segbest,.seglast{text-align:center} .segbest b,.seglast b{font-size:15px;display:block} .segbest span,.seglast span{font-size:9px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+  .segbest b{color:#27d98a}
+  .segpb{font-size:11px;font-weight:700;color:#0a0f1a;background:linear-gradient(180deg,#ffd76a,#f0a92a);padding:5px 9px;border-radius:9px}
+  .segoff{font-size:11px;font-weight:600;color:var(--dim);background:var(--stroke);padding:5px 9px;border-radius:9px}
   .segtoggle{display:inline-flex;gap:2px;margin-bottom:12px;padding:3px;border-radius:12px;background:var(--card);border:1px solid var(--stroke)}
   .segb{font-size:12px;font-weight:600;padding:6px 16px;border-radius:9px;background:transparent;border:0;color:var(--dim);min-height:30px}
   .segb.on{background:var(--glass-strong);color:var(--txt);box-shadow:var(--shadow-sm)}
@@ -671,7 +680,33 @@
     });
     return s;
   }
-  function downsample(arr,max){ if(arr.length<=max) return arr; var out=[],step=arr.length/max; for(var i=0;i<max;i++) out.push(arr[Math.floor(i*step)]); out.push(arr[arr.length-1]); return out; }
+  // ---- own-run segments: cluster the same descent across days, so you can beat your own best ----
+  // 100% on-device, no accounts. Two efforts are "the same run" if their top and bottom points
+  // line up (within ~140 m) and the vertical matches. GPS run-splitting is approximate, so this is
+  // a friendly rivalry with yourself, not a timed race course.
+  function computeSegments(all){
+    var efforts=[];
+    all.forEach(function(s){ if(!s.track||s.track.length<4) return;
+      detectRuns(s.track).forEach(function(r){ if(!r.top||!r.bot||!r.durationMs) return;
+        efforts.push({top:r.top,bot:r.bot,vert:r.vert,dur:r.durationMs,date:s.startTs,maxSpeed:r.maxSpeed}); }); });
+    var segs=[];
+    efforts.forEach(function(e){ var m=null;
+      for(var i=0;i<segs.length;i++){ var g=segs[i];
+        if(haversine(e.top,g.top)<140 && haversine(e.bot,g.bot)<140 && Math.abs(e.vert-g.vert)<=Math.max(35,g.vert*0.25)){ m=g; break; } }
+      if(m) m.efforts.push(e); else segs.push({top:e.top,bot:e.bot,vert:e.vert,efforts:[e]}); });
+    segs=segs.filter(function(g){ return g.efforts.length>=2; });
+    segs.forEach(function(g){
+      g.efforts.sort(function(a,b){ return a.date-b.date; });
+      var best=g.efforts[0], last=g.efforts[g.efforts.length-1];
+      g.efforts.forEach(function(e){ if(e.dur<best.dur) best=e; });
+      g.best=best.dur; g.bestDate=best.date; g.last=last.dur; g.lastDate=last.date; g.count=g.efforts.length;
+      g.isPB=(last.dur<=best.dur);
+      g.vert=Math.round(g.efforts.reduce(function(a,e){return a+e.vert;},0)/g.count);
+      g.name=nearestResort(g.top[0],g.top[1])||"Mountain run";
+    });
+    segs.sort(function(a,b){ return b.count-a.count || b.vert-a.vert; });
+    return segs;
+  }
   function saveSessions(a){
     try{ localStorage.setItem("skiday.sessions",JSON.stringify(a)); return true; }
     catch(e){ for(var i=0;i<a.length;i++){ if(a[i].track&&a[i].track.length>60) a[i].track=downsample(a[i].track,60); }
@@ -687,7 +722,8 @@
     ext.push({i:n-1,alt:pivA,t:trend<0?"valley":"peak"});
     for(var k=0;k<ext.length-1;k++){ if(ext[k].t==="peak"&&ext[k+1].t==="valley"){ var pk=ext[k],vl=ext[k+1],vert=pk.alt-vl.alt;
       if(vert>=MINV){ var dist=0,mx=0; for(var j=pk.i+1;j<=vl.i;j++){ dist+=haversine([s[j-1][0],s[j-1][1]],[s[j][0],s[j][1]]); if(s[j][4]>mx)mx=s[j][4]; }
-        runs.push({vert:Math.round(vert),dist:Math.round(dist),maxSpeed:mx,durationMs:s[vl.i][3]-s[pk.i][3]}); } } }
+        runs.push({vert:Math.round(vert),dist:Math.round(dist),maxSpeed:mx,durationMs:s[vl.i][3]-s[pk.i][3],
+          top:[s[pk.i][0],s[pk.i][1]],bot:[s[vl.i][0],s[vl.i][1]]}); } } }
     return runs;
   }
   function buildSession(tag){
@@ -712,6 +748,7 @@
   }
 
   function fmtDur(ms){ var m=Math.round(ms/60000); if(m<60) return m+" min"; return Math.floor(m/60)+"h "+(m%60)+"m"; }
+  function fmtClock(ms){ var s=Math.round(ms/1000); if(s>=3600) return Math.floor(s/3600)+"h "+Math.floor((s%3600)/60)+"m"; var mm=Math.floor(s/60),ss=s%60; return mm+":"+(ss<10?"0":"")+ss; }
   function fmtDate(ts){ return new Date(ts).toLocaleDateString(undefined,{weekday:"short",day:"numeric",month:"short"}); }
   function fmtTime(ts){ return new Date(ts).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}); }
 
@@ -978,9 +1015,24 @@
          rstat(st.seasonDays,"","This season",.11)+
          rstat(Math.round(st.seasonVert),"m","Season vert ↓",.14)+
          rstat(Math.round(st.vertLife),"m","Lifetime ↓",.17)+
-       '</div><div class="rsec">Days</div>';
+       '</div>';
       h+='<div class="rsub" style="margin-bottom:14px">'+all.length+' day'+(all.length>1?'s':'')+' · '+Math.round(tv)+' m vertical · '+fmtDist(td)+' '+distUnit()+'</div>';
       h+=recHTML;
+      // segments — runs you've ridden more than once
+      var segs=computeSegments(all);
+      if(segs.length){
+        h+='<div class="rsec">Segments · beat your best</div>';
+        segs.slice(0,12).forEach(function(g){
+          var delta=Math.round((g.last-g.best)/1000);
+          var tag=g.isPB?'<span class="segpb">🏆 PB</span>'
+                 :'<span class="segoff">+'+delta+'s</span>';
+          h+='<div class="segcard"><div class="segtop"><div class="segn">'+g.name+'</div>'+
+             '<div class="segmeta">'+g.vert+' m · ridden '+g.count+'×</div></div>'+
+             '<div class="segtimes"><div class="segbest"><b class="mono">'+fmtClock(g.best)+'</b><span>best</span></div>'+
+             '<div class="seglast"><b class="mono">'+fmtClock(g.last)+'</b><span>last</span></div>'+tag+'</div></div>'; });
+        h+='<div class="rsub" style="margin:2px 0 4px;font-size:10px">Matched by GPS — a friendly race against yourself, not a timed course.</div>';
+      }
+      h+='<div class="rsec">Days</div>';
       all.forEach(function(s){ h+='<div class="daycard" data-id="'+s.id+'"><div class="dd"><div class="t">'+(s.tag?s.tag+' · ':'')+fmtDate(s.startTs)+'</div>'+
         '<div class="s">'+s.runCount+' runs · '+fmtDist(s.totalDist)+' '+distUnit()+' · '+fmtSpeed(s.maxSpeed)+' '+speedUnit()+' max</div></div>'+
         '<div class="big mono">'+Math.round(s.vertical)+'<small> m</small></div></div>'; });
