@@ -151,6 +151,13 @@
   .rrow .rn{flex:1;min-width:0} .rrow .rn .t{font-weight:600;letter-spacing:-.01em}
   .rrow .rn .s{color:var(--dim);font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rrow .gov{color:var(--dim2);font-size:20px;flex:none;font-weight:600}
+  .rsearch{width:100%;margin-bottom:12px;padding:12px 15px;border-radius:14px;border:1px solid var(--stroke);
+    background:var(--glass-strong);color:var(--txt);font-family:inherit;font-size:16px;outline:none;
+    backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--spec)}
+  .rsearch::placeholder{color:var(--dim2)}
+  .favb{flex:none;width:36px;height:36px;border-radius:10px;background:transparent;border:0;color:var(--dim2);
+    font-size:19px;padding:0;line-height:1;transition:transform .12s var(--ease),color .2s}
+  .favb:active{transform:scale(.88)} .favb.on{color:var(--amber)}
   .resortPin{display:flex;align-items:center;gap:5px;background:var(--panel-solid);color:var(--txt);
     border:1px solid var(--stroke-strong);padding:4px 10px 4px 8px;border-radius:999px;font-size:12px;font-weight:600;
     white-space:nowrap;box-shadow:var(--shadow-sm);transform:translateY(-7px)}
@@ -464,26 +471,40 @@
     return bd<15000 ? best : "";
   }
 
+  // favourite resorts (star to pin to the top)
+  function loadFavs(){ try{ return JSON.parse(localStorage.getItem("skiday.favs")||"[]"); }catch(e){ return []; } }
+  function saveFavs(a){ try{ localStorage.setItem("skiday.favs",JSON.stringify(a)); }catch(e){} }
+  function toggleFav(name){ var f=loadFavs(),i=f.indexOf(name); if(i<0)f.push(name); else f.splice(i,1); saveFavs(f); }
+  function resortRow(r,flag,favs){
+    var fav=favs.indexOf(r.n)>=0, nm=r.n.replace(/"/g,'&quot;');
+    return '<div class="rrow" data-lat="'+r.lat+'" data-lng="'+r.lng+'" data-z="'+r.z+'" data-n="'+nm+'">'+
+      '<span class="flag">'+flag+'</span>'+
+      '<div class="rn"><div class="t">'+r.n+'</div><div class="s">'+r.r+'</div></div>'+
+      '<button class="favb'+(fav?' on':'')+'" data-n="'+nm+'" aria-label="Favourite">'+(fav?'★':'☆')+'</button>'+
+      '<span class="gov">›</span></div>';
+  }
+  function renderResortList(q){
+    q=(q||"").trim().toLowerCase();
+    var favs=loadFavs(), h="", any=false;
+    function match(r){ return !q || r.n.toLowerCase().indexOf(q)>=0 || r.r.toLowerCase().indexOf(q)>=0; }
+    var favItems=[];
+    RESORTS.forEach(function(g){ g.list.forEach(function(r){ if(favs.indexOf(r.n)>=0 && match(r)) favItems.push({r:r,flag:g.flag}); }); });
+    if(favItems.length){ h+='<div class="rsec">★ Favourites</div>'; favItems.forEach(function(x){ h+=resortRow(x.r,x.flag,favs); any=true; }); }
+    RESORTS.forEach(function(g){ var rows=g.list.filter(match);
+      if(rows.length){ h+='<div class="rsec">'+g.c+'</div>'; rows.forEach(function(r){ h+=resortRow(r,g.flag,favs); any=true; }); } });
+    if(!any) h='<div class="empty">No resort matches that search.</div>';
+    var list=$("resortList"); list.innerHTML=h;
+    Array.prototype.forEach.call(list.querySelectorAll(".favb"),function(b){ b.onclick=function(ev){ ev.stopPropagation(); toggleFav(b.getAttribute("data-n")); renderResortList($("resortSearch").value); }; });
+    Array.prototype.forEach.call(list.querySelectorAll(".rrow"),function(el){ el.onclick=function(){ flyToResort(+el.getAttribute("data-lat"),+el.getAttribute("data-lng"),+el.getAttribute("data-z"),el.getAttribute("data-n")); }; });
+  }
   function openResorts(){
     elReportTitle.textContent="Resorts";
-    var h='<div class="rsub" style="margin-bottom:14px">Tap a mountain to fly there and turn on its lifts &amp; runs. '+
-          'Pick <b>◎ Follow me</b> any time to jump back to your location.</div>';
-    RESORTS.forEach(function(g){
-      h+='<div class="rsec">'+g.c+'</div>';
-      g.list.forEach(function(r,i){
-        h+='<div class="rrow" style="animation-delay:'+(i*0.03).toFixed(2)+'s" '+
-           'data-lat="'+r.lat+'" data-lng="'+r.lng+'" data-z="'+r.z+'" data-n="'+r.n.replace(/"/g,'&quot;')+'">'+
-           '<span class="flag">'+g.flag+'</span>'+
-           '<div class="rn"><div class="t">'+r.n+'</div><div class="s">'+r.r+'</div></div>'+
-           '<span class="gov">›</span></div>';
-      });
-    });
-    elReportBody.innerHTML=h; elReportBody.scrollTop=0; elReport.classList.add("show");
-    Array.prototype.forEach.call(elReportBody.querySelectorAll(".rrow"),function(el){
-      el.onclick=function(){
-        flyToResort(+el.getAttribute("data-lat"),+el.getAttribute("data-lng"),+el.getAttribute("data-z"),el.getAttribute("data-n"));
-      };
-    });
+    elReportBody.innerHTML='<div class="rsub" style="margin-bottom:10px">Tap a mountain to fly there and turn on its lifts &amp; runs. Star a favourite; search by name.</div>'+
+      '<input id="resortSearch" class="rsearch" type="search" placeholder="Search resorts…" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Search resorts" />'+
+      '<div id="resortList"></div>';
+    elReportBody.scrollTop=0; elReport.classList.add("show");
+    var si=$("resortSearch"); si.oninput=function(){ renderResortList(si.value); };
+    renderResortList("");
   }
 
   function flyToResort(lat,lng,z,name){
