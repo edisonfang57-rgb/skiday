@@ -116,7 +116,7 @@
   button:active{transform:translateY(1px) scale(.985)}
   #go{flex:1;background:linear-gradient(180deg,#2be294,#12a864);box-shadow:0 8px 22px rgba(25,203,128,.34),inset 0 1px 0 rgba(255,255,255,.35)}
   #go.stop{background:linear-gradient(180deg,#ff6e6e,#dd3b3b);box-shadow:0 8px 22px rgba(255,93,93,.32)}
-  .iconbtn{flex:0 0 56px;background:var(--panel);border:1px solid var(--stroke);font-size:20px;padding:17px 0;
+  .iconbtn{flex:0 0 52px;background:var(--panel);border:1px solid var(--stroke);font-size:19px;padding:17px 0;
     backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--shadow-sm)}
   .iconbtn.on{background:var(--accent);border-color:transparent;box-shadow:0 8px 20px rgba(74,168,255,.4)}
 
@@ -274,6 +274,7 @@
     <button id="go">Start</button>
     <button id="pistes" class="iconbtn" title="Lifts &amp; runs" aria-label="Lifts and runs" aria-pressed="false">🚡</button>
     <button id="topo" class="iconbtn" title="Terrain map" aria-label="Terrain map" aria-pressed="false">⛰</button>
+    <button id="heat" class="iconbtn" title="My heatmap" aria-label="My heatmap of every run" aria-pressed="false">🔥</button>
     <button id="recenter" class="iconbtn on" title="Follow me" aria-label="Follow me" aria-pressed="true">◎</button>
   </div>
 
@@ -302,7 +303,7 @@
   var elSpd=$("spd"), elHero=$("hero"), elSub=$("subTxt"), elHeroSub=$("heroSub"),
       elMax=$("vMax"), elMaxL=$("lMax"), elAlt=$("vAlt"), elVert=$("vVert"), elDist=$("vDist"),
       elGps=$("gps"), elGpsTxt=$("gpsTxt"), elGo=$("go"), elRecenter=$("recenter"),
-      elPistes=$("pistes"), elTopo=$("topo"), elBanner=$("banner"), elLegend=$("legend"), elDemo=$("demoBtn"),
+      elPistes=$("pistes"), elTopo=$("topo"), elHeat=$("heat"), elBanner=$("banner"), elLegend=$("legend"), elDemo=$("demoBtn"),
       elDays=$("daysBtn"), elResortsBtn=$("resortsBtn"), elReport=$("report"), elReportBody=$("reportBody"),
       elReportTitle=$("reportTitle"), elReportClose=$("reportClose");
 
@@ -452,6 +453,32 @@
     elTopo.setAttribute("aria-pressed", topoOn?"true":"false");
   }
 
+  // ---------- personal heatmap: every run you've ever tracked, glowing on the map ----------
+  // Pure on-device: no heat library. Each saved track is drawn as a warm translucent line; where
+  // runs overlap the alpha stacks, so the places you ride most literally glow brighter.
+  var heatLayer=null, heatOn=false;
+  function toggleHeat(){
+    heatOn=!heatOn;
+    if(heatOn){
+      var all=loadSessions();
+      if(!all.length){ heatOn=false; elHeat.setAttribute("aria-pressed","false");
+        banner("No saved days yet — your heatmap fills in as you record runs. Try the <b>▶ Niseko demo</b> or hit <b>Start</b>.",[{label:"OK",ghost:true}]); return; }
+      heatLayer=L.layerGroup(); var allPts=[];
+      all.forEach(function(s){ if(!s.track||s.track.length<2) return;
+        var ll=s.track.map(function(p){ return [p[0],p[1]]; });
+        L.polyline(ll,{color:"#ff7a2d",weight:8,opacity:.13,lineCap:"round",lineJoin:"round"}).addTo(heatLayer);
+        L.polyline(ll,{color:"#ffd27a",weight:2.5,opacity:.22,lineCap:"round",lineJoin:"round"}).addTo(heatLayer);
+        allPts=allPts.concat(ll); });
+      heatLayer.addTo(map); elHeat.classList.add("on"); elHeat.setAttribute("aria-pressed","true");
+      follow=false; elRecenter.classList.remove("on"); elRecenter.setAttribute("aria-pressed","false");
+      if(resortMarker){ map.removeLayer(resortMarker); resortMarker=null; }
+      if(allPts.length) map.fitBounds(L.latLngBounds(allPts).pad(0.18));
+    } else {
+      if(heatLayer){ map.removeLayer(heatLayer); heatLayer=null; }
+      elHeat.classList.remove("on"); elHeat.setAttribute("aria-pressed","false");
+    }
+  }
+
   // ---------- resort picker (jump the map to a mountain + show its lifts/runs) ----------
   // Centre coords looked up from OpenStreetMap / Wikipedia / snow-forecast (Dec 2026); the
   // runs themselves come from the OpenSnowMap pistes overlay, so a tap lands on real geometry.
@@ -555,6 +582,7 @@
     if(lastFix) map.setView([lastFix.lat,lastFix.lng],Math.max(map.getZoom(),16),{animate:true}); };
   elPistes.onclick=togglePistes;
   elTopo.onclick=toggleTopo;
+  elHeat.onclick=toggleHeat;
   elSpd.parentElement.addEventListener("click",function(){ useMiles=!useMiles; render(speedEMA); });
   elDemo.onclick=function(){ demoRunning?stopDemo():startDemo(); };
   elDays.onclick=openHistory;
