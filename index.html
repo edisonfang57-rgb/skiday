@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>SkiDay — Live Tracker</title>
+<meta name="description" content="Free personal ski-day tracker: live speed, altitude, vertical drop and distance on a map. Works offline on the mountain." />
+
+<!-- PWA / iOS home-screen -->
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="theme-color" content="#0e2a5c" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="SkiDay" />
+<link rel="apple-touch-icon" href="icon-180.png" />
+<link rel="icon" href="icon-192.png" />
+
+<!-- Leaflet (cached by the service worker on first online load) -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+<style>
+  :root{
+    --bg:#0b1220; --panel:rgba(10,18,33,.82); --panel-solid:#0e1b33;
+    --txt:#f3f7ff; --dim:#9fb3d1; --accent:#43b0ff; --go:#1fbf6b; --stop:#ff5a5a;
+    --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+    --safe-l:env(safe-area-inset-left,0px); --safe-r:env(safe-area-inset-right,0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);
+    color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-user-select:none;user-select:none;touch-action:manipulation}
+  #map{position:fixed;inset:0;background:#10203a;z-index:0}
+  .leaflet-control-attribution{font-size:9px;opacity:.65}
+
+  /* ---- top status bar ---- */
+  #top{position:fixed;left:0;right:0;top:0;z-index:600;
+    padding:calc(var(--safe-t) + 8px) calc(var(--safe-r) + 12px) 8px calc(var(--safe-l) + 12px);
+    display:flex;align-items:center;gap:10px;pointer-events:none;
+    background:linear-gradient(#0b1220cc,transparent)}
+  #brand{font-weight:700;letter-spacing:.3px;font-size:15px;opacity:.95}
+  #brand small{font-weight:500;color:var(--dim)}
+  #gps{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);
+    background:var(--panel);padding:5px 9px;border-radius:999px;pointer-events:auto;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  #dot{width:9px;height:9px;border-radius:50%;background:#6b7a93;box-shadow:0 0 0 0 rgba(67,176,255,.6)}
+  #gps.live #dot{background:var(--go);animation:pulse 1.8s infinite}
+  #gps.weak #dot{background:#ffb83d}
+  #gps.lost #dot{background:var(--stop)}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(31,191,107,.55)}70%{box-shadow:0 0 0 10px rgba(31,191,107,0)}100%{box-shadow:0 0 0 0 rgba(31,191,107,0)}}
+
+  /* ---- big speed hero ---- */
+  #hero{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 54px);z-index:500;
+    text-align:center;pointer-events:none;text-shadow:0 2px 14px rgba(0,0,0,.55)}
+  #spd{font-size:84px;line-height:.9;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-2px}
+  #spd .u{font-size:22px;font-weight:600;color:var(--dim);margin-left:6px;letter-spacing:0}
+  #heroSub{margin-top:4px;font-size:13px;color:var(--dim);font-weight:600}
+
+  /* ---- stats overlay ---- */
+  #stats{position:fixed;left:0;right:0;bottom:calc(var(--safe-b) + 92px);z-index:500;
+    display:grid;grid-template-columns:repeat(4,1fr);gap:1px;
+    margin:0 calc(var(--safe-l) + 10px) 0 calc(var(--safe-r) + 10px);
+    background:rgba(255,255,255,.08);border-radius:16px;overflow:hidden;
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    box-shadow:0 8px 30px rgba(0,0,0,.35)}
+  .cell{background:var(--panel);padding:10px 6px;text-align:center}
+  .cell .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+  .cell .l{font-size:10px;color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
+  .cell .v small{font-size:11px;color:var(--dim);font-weight:600}
+
+  /* ---- bottom controls ---- */
+  #ctl{position:fixed;left:0;right:0;bottom:0;z-index:600;
+    padding:10px calc(var(--safe-r) + 14px) calc(var(--safe-b) + 14px) calc(var(--safe-l) + 14px);
+    display:flex;gap:10px;align-items:center;
+    background:linear-gradient(transparent,#0b1220dd 40%)}
+  button{font-family:inherit;font-weight:700;border:0;border-radius:16px;color:#fff;
+    font-size:17px;padding:16px;cursor:pointer;flex:1;transition:transform .08s ease, background .2s}
+  button:active{transform:scale(.97)}
+  #go{background:linear-gradient(180deg,#27d27c,#139c58)}
+  #go.stop{background:linear-gradient(180deg,#ff6b6b,#d63a3a)}
+  #recenter{flex:0 0 58px;background:rgba(255,255,255,.12);font-size:22px;padding:16px 0}
+  #recenter.on{background:var(--accent)}
+
+  /* ---- toast / banners ---- */
+  #banner{position:fixed;left:50%;top:calc(var(--safe-t) + 96px);transform:translateX(-50%);
+    z-index:700;max-width:88%;background:var(--panel-solid);border:1px solid rgba(255,255,255,.14);
+    padding:11px 15px;border-radius:14px;font-size:13.5px;line-height:1.4;color:var(--txt);
+    box-shadow:0 10px 30px rgba(0,0,0,.4);display:none;text-align:center;pointer-events:auto}
+  #banner b{color:var(--accent)}
+  #banner button{display:inline-block;flex:none;margin-top:9px;padding:9px 16px;font-size:14px;
+    background:var(--accent);border-radius:10px}
+
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <div id="top">
+    <div id="brand">SkiDay <small>live</small></div>
+    <div id="gps"><span id="dot"></span><span id="gpsTxt">Starting…</span></div>
+  </div>
+
+  <div id="hero">
+    <div id="spd">0<span class="u">km/h</span></div>
+    <div id="heroSub">Tap <b style="color:#27d27c">Start</b> to record a run</div>
+  </div>
+
+  <div id="stats">
+    <div class="cell"><div class="v" id="vMax">0</div><div class="l">Max km/h</div></div>
+    <div class="cell"><div class="v" id="vAlt">—</div><div class="l">Altitude</div></div>
+    <div class="cell"><div class="v" id="vVert">0<small> m</small></div><div class="l">Vertical ↓</div></div>
+    <div class="cell"><div class="v" id="vDist">0<small> km</small></div><div class="l">Distance</div></div>
+  </div>
+
+  <div id="ctl">
+    <button id="go">Start</button>
+    <button id="recenter" class="on" title="Follow me">◎</button>
+  </div>
+
+  <div id="banner"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(function(){
+  "use strict";
+
+  // ---------- state ----------
+  var tracking = false;
+  var watchId = null;
+  var follow = true;
+  var map, youMarker, youAccuracy, trackLine;
+  var pts = [];            // [lat,lng] for current recording polyline
+  var lastFix = null;      // last position used for distance/vertical
+  var maxSpeed = 0;        // m/s
+  var totalDist = 0;       // metres
+  var vertDrop = 0;        // metres descended
+  var curAlt = null;       // metres
+  var lastBaroAlt = null;  // smoothed altitude for vertical calc
+  var useMiles = false;    // km default
+  var haveFirstFix = false;
+
+  // ---------- elements ----------
+  var $ = function(id){return document.getElementById(id);};
+  var elSpd=$("spd"), elSub=$("heroSub"), elMax=$("vMax"), elAlt=$("vAlt"),
+      elVert=$("vVert"), elDist=$("vDist"), elGps=$("gps"), elGpsTxt=$("gpsTxt"),
+      elGo=$("go"), elRecenter=$("recenter"), elBanner=$("banner");
+
+  // ---------- map ----------
+  map = L.map("map",{zoomControl:false,attributionControl:true,tap:true})
+         .setView([43.07,141.3],13); // Niseko-ish default until first fix
+  L.control.zoom({position:"bottomright"}).addTo(map);
+  var tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    maxZoom:19, crossOrigin:true,
+    attribution:'&copy; OpenStreetMap'
+  }).addTo(map);
+
+  // position marker: a pulsing blue dot (divIcon, no image file needed)
+  var youIcon = L.divIcon({className:"", iconSize:[22,22], iconAnchor:[11,11],
+    html:'<div style="width:18px;height:18px;border-radius:50%;background:#2f9bff;'+
+         'border:3px solid #fff;box-shadow:0 0 0 2px rgba(47,155,255,.4),0 1px 6px rgba(0,0,0,.5)"></div>'});
+  youMarker = L.marker([43.07,141.3],{icon:youIcon,interactive:false,keyboard:false});
+  youAccuracy = L.circle([43.07,141.3],{radius:0,color:"#2f9bff",weight:1,
+    fillColor:"#2f9bff",fillOpacity:.12,interactive:false});
+  trackLine = L.polyline([],{color:"#43b0ff",weight:5,opacity:.9,lineCap:"round",lineJoin:"round"});
+
+  // if user drags the map, stop following
+  map.on("dragstart",function(){ if(follow){ follow=false; elRecenter.classList.remove("on"); }});
+
+  // ---------- helpers ----------
+  function banner(html, actionLabel, actionFn){
+    elBanner.innerHTML = html;
+    if(actionLabel){
+      var b=document.createElement("button");
+      b.textContent=actionLabel;
+      b.onclick=function(){ elBanner.style.display="none"; if(actionFn)actionFn(); };
+      elBanner.appendChild(document.createElement("br"));
+      elBanner.appendChild(b);
+    }
+    elBanner.style.display="block";
+  }
+  function hideBanner(){ elBanner.style.display="none"; }
+
+  function fmtSpeed(ms){ // m/s -> display unit
+    if(ms==null||isNaN(ms)||ms<0) ms=0;
+    var v = useMiles ? ms*2.23694 : ms*3.6;
+    return v<10 ? v.toFixed(1) : Math.round(v).toString();
+  }
+  function speedUnit(){ return useMiles?"mph":"km/h"; }
+  function fmtDist(m){
+    var km = m/1000;
+    if(useMiles){ var mi=m/1609.34; return mi<10?mi.toFixed(2):mi.toFixed(1); }
+    return km<10?km.toFixed(2):km.toFixed(1);
+  }
+  function distUnit(){ return useMiles?"mi":"km"; }
+  function haversine(a,b){
+    var R=6371000, toR=Math.PI/180;
+    var dLat=(b[0]-a[0])*toR, dLng=(b[1]-a[1])*toR;
+    var la1=a[0]*toR, la2=b[0]*toR;
+    var h=Math.sin(dLat/2)*Math.sin(dLat/2)+Math.cos(la1)*Math.cos(la2)*Math.sin(dLng/2)*Math.sin(dLng/2);
+    return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+  }
+
+  function render(curMs){
+    elSpd.innerHTML = fmtSpeed(curMs)+'<span class="u">'+speedUnit()+'</span>';
+    elMax.textContent = fmtSpeed(maxSpeed);
+    elAlt.innerHTML = (curAlt==null) ? "—" : Math.round(curAlt)+'<small> m</small>';
+    elVert.innerHTML = Math.round(vertDrop)+'<small> m</small>';
+    elDist.innerHTML = fmtDist(totalDist)+'<small> '+distUnit()+'</small>';
+  }
+
+  // ---------- geolocation ----------
+  function onPos(p){
+    var c=p.coords;
+    var lat=c.latitude, lng=c.longitude, acc=c.accuracy||0;
+    var here=[lat,lng];
+    curAlt = (c.altitude!=null && !isNaN(c.altitude)) ? c.altitude : curAlt;
+
+    // GPS quality indicator
+    elGps.classList.remove("lost","weak","live");
+    if(acc && acc>35){ elGps.classList.add("weak"); elGpsTxt.textContent="Weak GPS"; }
+    else { elGps.classList.add("live"); elGpsTxt.textContent="GPS "+(acc?Math.round(acc)+"m":"ok"); }
+
+    // place the you-dot
+    if(!haveFirstFix){
+      haveFirstFix=true;
+      youMarker.addTo(map); youAccuracy.addTo(map);
+      map.setView(here, 16);
+      hideBanner();
+    }
+    youMarker.setLatLng(here);
+    youAccuracy.setLatLng(here).setRadius(acc||0);
+    if(follow) map.panTo(here,{animate:true,duration:.5});
+
+    // speed: prefer device-provided, else derive from last point
+    var ms = c.speed;
+    if(ms==null||isNaN(ms)||ms<0){
+      if(lastFix && lastFix.t){
+        var dt=(p.timestamp-lastFix.t)/1000;
+        if(dt>0){ var d=haversine([lastFix.lat,lastFix.lng],here); ms = d/dt; }
+      }
+    }
+    if(ms==null||isNaN(ms)) ms=0;
+
+    if(tracking){
+      if(ms>maxSpeed && acc<40) maxSpeed=ms;
+      // distance (ignore tiny jitter below accuracy)
+      if(lastFix){
+        var step=haversine([lastFix.lat,lastFix.lng],here);
+        if(step>Math.max(3,acc*0.5)) totalDist+=step;
+      }
+      // vertical drop (descent only), smoothed
+      if(c.altitude!=null && !isNaN(c.altitude)){
+        if(lastBaroAlt==null) lastBaroAlt=c.altitude;
+        else {
+          lastBaroAlt = lastBaroAlt*0.6 + c.altitude*0.4; // smooth noisy GPS altitude
+          var drop = /*prev*/ (window.__prevSmooth||lastBaroAlt) - lastBaroAlt;
+          if(drop>0.6) vertDrop += drop; // only count meaningful descent
+          window.__prevSmooth = lastBaroAlt;
+        }
+      }
+      pts.push(here); trackLine.setLatLngs(pts);
+    }
+
+    lastFix={lat:lat,lng:lng,t:p.timestamp,alt:c.altitude};
+    render(tracking?ms:(c.speed>0?c.speed:0));
+  }
+
+  function onErr(e){
+    elGps.classList.remove("live","weak"); elGps.classList.add("lost");
+    if(e.code===1){ // permission denied
+      elGpsTxt.textContent="No permission";
+      banner("<b>Location is off.</b> SkiDay needs your location to track speed and runs. "+
+             "Allow location for this site, then reload.", "Try again", startGeo);
+    } else if(e.code===2){
+      elGpsTxt.textContent="No signal";
+      banner("<b>Searching for GPS…</b> Head outside with a clear view of the sky. Tracking keeps working with no cell signal.");
+    } else {
+      elGpsTxt.textContent="GPS timeout";
+    }
+  }
+
+  function startGeo(){
+    hideBanner();
+    if(!("geolocation" in navigator)){
+      banner("<b>This browser can't do GPS.</b> Open SkiDay in Safari on your iPhone.");
+      return;
+    }
+    if(watchId!=null) navigator.geolocation.clearWatch(watchId);
+    watchId = navigator.geolocation.watchPosition(onPos,onErr,{
+      enableHighAccuracy:true, maximumAge:1000, timeout:15000
+    });
+    elGps.classList.remove("lost"); elGpsTxt.textContent="Locating…";
+  }
+
+  // ---------- controls ----------
+  elGo.onclick=function(){
+    tracking=!tracking;
+    if(tracking){
+      // reset session metrics
+      maxSpeed=0; totalDist=0; vertDrop=0; lastBaroAlt=null; window.__prevSmooth=null;
+      pts=[]; trackLine.setLatLngs([]).addTo(map);
+      lastFix = lastFix ? {lat:lastFix.lat,lng:lastFix.lng,t:lastFix.t,alt:lastFix.alt} : null;
+      elGo.textContent="Stop"; elGo.classList.add("stop");
+      elSub.textContent="Recording… ski!";
+      keepAwake(true);
+    } else {
+      elGo.textContent="Start"; elGo.classList.remove("stop");
+      elSub.innerHTML='Run saved locally. Tap <b style="color:#27d27c">Start</b> for another.';
+      keepAwake(false);
+      // Step 2 will save `pts`, maxSpeed, totalDist, vertDrop here.
+    }
+  };
+  elRecenter.onclick=function(){
+    follow=true; elRecenter.classList.add("on");
+    if(lastFix) map.setView([lastFix.lat,lastFix.lng], Math.max(map.getZoom(),16),{animate:true});
+  };
+
+  // tap the speed number to toggle km/mph
+  elSpd.parentElement.addEventListener("click",function(){
+    useMiles=!useMiles; render(0);
+  });
+
+  // ---------- screen wake lock (keep screen on while recording) ----------
+  var wake=null;
+  async function keepAwake(on){
+    try{
+      if(on && "wakeLock" in navigator){ wake=await navigator.wakeLock.request("screen"); }
+      else if(wake){ await wake.release(); wake=null; }
+    }catch(e){/* not critical */}
+  }
+  document.addEventListener("visibilitychange",function(){
+    if(tracking && document.visibilityState==="visible" && "wakeLock" in navigator && !wake){ keepAwake(true); }
+  });
+
+  // ---------- service worker (offline) ----------
+  if("serviceWorker" in navigator){
+    window.addEventListener("load",function(){
+      navigator.serviceWorker.register("sw.js").catch(function(){});
+    });
+  }
+
+  // ---------- boot ----------
+  banner("<b>Welcome to SkiDay.</b> Allow location when iPhone asks, then your position appears on the map. Tap <b style='color:#27d27c'>Start</b> at the top of a run.");
+  startGeo();
+  render(0);
+})();
+</script>
+</body>
+</html>

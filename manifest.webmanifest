@@ -1,0 +1,16 @@
+{
+  "name": "SkiDay — Ski Tracker",
+  "short_name": "SkiDay",
+  "description": "Free personal ski-day tracker: live speed, altitude, vertical drop and distance. Works offline on the mountain.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#0e2a5c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
