@@ -80,10 +80,12 @@
   #resortsBtn{top:calc(var(--safe-t) + 130px)}
 
   /* ---- hero speed ---- */
-  #hero{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 70px);z-index:500;text-align:center;
-    pointer-events:none;text-shadow:0 2px 20px rgba(0,0,0,.7);transition:transform .3s var(--ease)}
+  #hero{position:fixed;left:0;right:0;top:calc(var(--safe-t) + 150px);z-index:500;text-align:center;
+    pointer-events:none;padding:12px 0 16px;
+    background:radial-gradient(135% 100% at 50% 44%, rgba(7,11,20,.78) 0%, rgba(7,11,20,.44) 46%, rgba(7,11,20,0) 76%);
+    text-shadow:0 2px 22px rgba(0,0,0,.85);transition:transform .3s var(--ease)}
   #hero.hit{animation:pop .45s var(--ease)}
-  #spd{font-size:88px;line-height:.88;font-weight:700;letter-spacing:-.045em}
+  #spd{font-size:82px;line-height:.88;font-weight:700;letter-spacing:-.045em;pointer-events:auto;cursor:pointer;display:inline-block}
   #spd .u{font-size:21px;font-weight:600;color:var(--dim);margin-left:7px;letter-spacing:-.01em;font-family:"Geist"}
   #heroSub{margin-top:7px;font-size:13px;color:var(--dim);font-weight:500;text-shadow:0 1px 8px rgba(0,0,0,.9);
     display:flex;align-items:center;justify-content:center;gap:7px}
@@ -187,6 +189,8 @@
   #reportFoot{display:flex;gap:10px;margin-top:18px}
   #reportFoot button{flex:1;font-size:15px;padding:14px;border-radius:13px;background:var(--accent);color:var(--accent-ink);font-weight:600}
   #reportFoot .alt{background:var(--card);color:var(--txt);border:1px solid var(--stroke)}
+  #reportFoot .danger{color:#ff9a9a;border-color:rgba(255,93,93,.4)}
+  #reportFoot .danger.armed{background:var(--stop);color:#fff;border-color:transparent}
   svg.graph{width:100%;height:132px;display:block}
 
   @media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.05ms!important}}
@@ -219,7 +223,7 @@
   </div>
 
   <div id="stats" data-enter style="animation-delay:.1s">
-    <div class="cell"><div class="v mono" id="vMax">0</div><div class="l">Max km/h</div></div>
+    <div class="cell"><div class="v mono" id="vMax">0</div><div class="l" id="lMax">Max km/h</div></div>
     <div class="cell"><div class="v mono" id="vAlt">—</div><div class="l">Altitude</div></div>
     <div class="cell"><div class="v mono" id="vVert">0<small> m</small></div><div class="l">Vertical ↓</div></div>
     <div class="cell"><div class="v mono" id="vDist">0<small> km</small></div><div class="l">Distance</div></div>
@@ -254,7 +258,7 @@
 
   var $=function(id){return document.getElementById(id);};
   var elSpd=$("spd"), elHero=$("hero"), elSub=$("subTxt"), elHeroSub=$("heroSub"),
-      elMax=$("vMax"), elAlt=$("vAlt"), elVert=$("vVert"), elDist=$("vDist"),
+      elMax=$("vMax"), elMaxL=$("lMax"), elAlt=$("vAlt"), elVert=$("vVert"), elDist=$("vDist"),
       elGps=$("gps"), elGpsTxt=$("gpsTxt"), elGo=$("go"), elRecenter=$("recenter"),
       elPistes=$("pistes"), elBanner=$("banner"), elLegend=$("legend"), elDemo=$("demoBtn"),
       elDays=$("daysBtn"), elResortsBtn=$("resortsBtn"), elReport=$("report"), elReportBody=$("reportBody"),
@@ -277,8 +281,9 @@
   map.on("dragstart",function(){ if(follow){follow=false;elRecenter.classList.remove("on");}});
 
   // ---------- helpers ----------
-  var bTimer=null;
-  function banner(html,buttons){
+  var bTimer=null, bannerSticky=false;
+  function banner(html,buttons,sticky){
+    bannerSticky=!!sticky;
     elBanner.innerHTML=html;
     if(buttons&&buttons.length){
       var row=document.createElement("div"); row.className="row";
@@ -288,7 +293,7 @@
     }
     elBanner.classList.add("show");
   }
-  function hideBanner(){ elBanner.classList.remove("show"); }
+  function hideBanner(){ bannerSticky=false; elBanner.classList.remove("show"); }
 
   function fmtSpeed(ms){ if(ms==null||isNaN(ms)||ms<0)ms=0; var v=useMiles?ms*2.23694:ms*3.6; return v<10?v.toFixed(1):Math.round(v).toString(); }
   function speedUnit(){ return useMiles?"mph":"km/h"; }
@@ -301,6 +306,7 @@
   function render(curMs){
     elSpd.innerHTML=fmtSpeed(curMs)+'<span class="u">'+speedUnit()+'</span>';
     elMax.textContent=fmtSpeed(maxSpeed);
+    elMaxL.textContent="Max "+speedUnit();
     elAlt.innerHTML=(curAlt==null)?"—":Math.round(curAlt)+'<small> m</small>';
     elVert.innerHTML=Math.round(vertDrop)+'<small> m</small>';
     elDist.innerHTML=fmtDist(totalDist)+'<small> '+distUnit()+'</small>';
@@ -332,7 +338,7 @@
     var here=dispPos;
 
     if(!haveFirstFix){ haveFirstFix=true; youMarker.addTo(map); youAccuracy.addTo(map);
-      map.setView(here,16); hideBanner(); }
+      map.setView(here,16); if(!bannerSticky) hideBanner(); }
     youMarker.setLatLng(here); youAccuracy.setLatLng(here).setRadius(acc);
     if(follow) map.panTo(here,{animate:true,duration:.5});
 
@@ -369,7 +375,7 @@
     else { elGpsTxt.textContent="GPS timeout"; }
   }
   function startGeo(){
-    if(demoRunning) return; hideBanner();
+    if(demoRunning) return; if(!bannerSticky) hideBanner();
     if(!("geolocation" in navigator)){ banner("<b>This browser can't do GPS.</b> Open SkiDay in Safari on your iPhone."); return; }
     if(watchId!=null) navigator.geolocation.clearWatch(watchId);
     watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
@@ -477,6 +483,15 @@
 
   // ================= STEP 2: day sessions, saved on the phone =================
   function loadSessions(){ try{ return JSON.parse(localStorage.getItem("skiday.sessions")||"[]"); }catch(e){ return []; } }
+  function deleteSession(id){ var all=loadSessions().filter(function(x){return x.id!==id;}); saveSessions(all); openHistory(); }
+  // two-tap confirm on a button, so deleting a day never needs a native dialog
+  function armDelete(btn,fn){
+    var armed=false,t=null,orig=btn.innerHTML;
+    btn.onclick=function(ev){ if(ev) ev.stopPropagation();
+      if(armed){ clearTimeout(t); fn(); return; }
+      armed=true; btn.innerHTML="Tap again to delete"; btn.classList.add("armed");
+      t=setTimeout(function(){ armed=false; btn.innerHTML=orig; btn.classList.remove("armed"); },2600); };
+  }
   function downsample(arr,max){ if(arr.length<=max) return arr; var out=[],step=arr.length/max; for(var i=0;i<max;i++) out.push(arr[Math.floor(i*step)]); out.push(arr[arr.length-1]); return out; }
   function saveSessions(a){
     try{ localStorage.setItem("skiday.sessions",JSON.stringify(a)); return true; }
@@ -559,12 +574,14 @@
       h+='</div>';
     }
     h+='<div class="rsec">Shape of the day</div><div class="rcard" style="text-align:center">'+trackSVG(s.track)+'</div>';
-    h+='<div id="reportFoot"><button class="alt" id="rDays">📅 All days</button><button id="rClose2">Done</button></div>';
+    h+='<div id="reportFoot"><button class="alt danger" id="rDel" data-id="'+s.id+'">🗑 Delete</button>'+
+       '<button class="alt" id="rDays">📅 All days</button><button id="rClose2">Done</button></div>';
     return h;
   }
   function openReport(s){
     elReportTitle.textContent="Day report"; elReportBody.innerHTML=reportHTML(s); elReportBody.scrollTop=0; elReport.classList.add("show");
     var d=$("rDays"); if(d) d.onclick=openHistory; var c=$("rClose2"); if(c) c.onclick=closeReport;
+    var del=$("rDel"); if(del) armDelete(del,function(){ deleteSession(+del.getAttribute("data-id")); });
   }
   function openHistory(){
     var all=loadSessions().slice().reverse();
@@ -574,10 +591,12 @@
       h+='<div class="rsub" style="margin-bottom:14px">'+all.length+' day'+(all.length>1?'s':'')+' · '+Math.round(tv)+' m vertical · '+fmtDist(td)+' '+distUnit()+'</div>';
       all.forEach(function(s){ h+='<div class="daycard" data-id="'+s.id+'"><div class="dd"><div class="t">'+(s.tag?s.tag+' · ':'')+fmtDate(s.startTs)+'</div>'+
         '<div class="s">'+s.runCount+' runs · '+fmtDist(s.totalDist)+' '+distUnit()+' · '+fmtSpeed(s.maxSpeed)+' '+speedUnit()+' max</div></div>'+
-        '<div class="big mono">'+Math.round(s.vertical)+'<small> m</small></div></div>'; }); }
+        '<div class="big mono">'+Math.round(s.vertical)+'<small> m</small></div></div>'; });
+      h+='<div id="reportFoot"><button class="alt danger" id="rClear">🗑 Clear all days</button></div>'; }
     elReportBody.innerHTML=h; elReportBody.scrollTop=0; elReport.classList.add("show");
     Array.prototype.forEach.call(elReportBody.querySelectorAll(".daycard"),function(el){
       el.onclick=function(){ var id=+el.getAttribute("data-id"); var ses=loadSessions().filter(function(x){return x.id===id;})[0]; if(ses) openReport(ses); }; });
+    var cl=$("rClear"); if(cl) armDelete(cl,function(){ saveSessions([]); openHistory(); });
   }
   function closeReport(){ elReport.classList.remove("show"); }
 
@@ -639,8 +658,8 @@
 
   // ---------- boot ----------
   banner("<b>Welcome to SkiDay.</b> Allow location when iPhone asks — you'll appear on the map. "+
-    "Tap <b>🚡</b> for lifts &amp; runs, <b>📅 Days</b> for saved reports, or try a full day with <b>▶ Niseko demo</b>.",
-    [{label:"Got it",ghost:true},{label:"▶ Try Niseko demo",fn:startDemo}]);
+    "Tap <b>🏔 Resorts</b> to jump to a mountain, <b>🚡</b> for lifts &amp; runs, <b>📅 Days</b> for saved reports, or try a full day with <b>▶ Niseko demo</b>.",
+    [{label:"Got it",ghost:true},{label:"▶ Try Niseko demo",fn:startDemo}], true);
   startGeo(); render(0);
 })();
 </script>
