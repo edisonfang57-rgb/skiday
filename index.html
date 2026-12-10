@@ -212,6 +212,17 @@
   .segbest b{color:#27d98a}
   .segpb{font-size:11px;font-weight:700;color:#0a0f1a;background:linear-gradient(180deg,#ffd76a,#f0a92a);padding:5px 9px;border-radius:9px}
   .segoff{font-size:11px;font-weight:600;color:var(--dim);background:var(--stroke);padding:5px 9px;border-radius:9px}
+  .wrapbtn{width:100%;margin:4px 0 6px;font-size:14px;padding:14px;border-radius:14px;font-weight:700;
+    background:linear-gradient(120deg,#4aa8ff,#7c5cff);color:#fff;box-shadow:0 8px 22px rgba(90,120,255,.35)}
+  .wraphero{text-align:center;padding:22px 0 6px}
+  .wrapkick{font-size:12px;font-weight:800;letter-spacing:.12em;color:#4aa8ff}
+  .wrapseason{font-size:16px;font-weight:600;color:var(--dim);margin-top:6px}
+  .wrapbig{margin-top:14px;font-size:62px;font-weight:800;line-height:1;letter-spacing:-.03em;color:var(--txt)}
+  .wrapbig small{display:block;font-size:15px;font-weight:600;color:var(--dim);letter-spacing:0;margin-top:8px}
+  .wrapfav{margin-top:14px;text-align:center;background:var(--card);border:1px solid var(--stroke);border-radius:16px;padding:16px;
+    font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em}
+  .wrapfav b{display:block;font-size:22px;font-weight:800;color:var(--txt);text-transform:none;letter-spacing:-.01em;margin-top:4px}
+  .wrapfav span{display:block;font-size:12px;margin-top:3px;text-transform:none}
   .segtoggle{display:inline-flex;gap:2px;margin-bottom:12px;padding:3px;border-radius:12px;background:var(--card);border:1px solid var(--stroke)}
   .segb{font-size:12px;font-weight:600;padding:6px 16px;border-radius:9px;background:transparent;border:0;color:var(--dim);min-height:30px}
   .segb.on{background:var(--glass-strong);color:var(--txt);box-shadow:var(--shadow-sm)}
@@ -707,6 +718,25 @@
     segs.sort(function(a,b){ return b.count-a.count || b.vert-a.vert; });
     return segs;
   }
+
+  // ---- SkiDay Wrapped: an end-of-season recap of everything you rode ----
+  function computeWrapped(all){
+    var inS=all.filter(inSeason), use=inS.length?inS:all;
+    var w={days:use.length,vert:0,dist:0,maxSpeed:0,bestDay:0,runs:0,moving:0,scope:inS.length?"season":"all"};
+    var res={};
+    use.forEach(function(s){
+      w.vert+=s.vertical||0; w.dist+=s.totalDist||0; w.runs+=s.runCount||0; w.moving+=s.movingMs||0;
+      if((s.maxSpeed||0)>w.maxSpeed) w.maxSpeed=s.maxSpeed;
+      if((s.vertical||0)>w.bestDay) w.bestDay=s.vertical;
+      var rn=(s.tag&&s.tag!=="Niseko demo")?s.tag:(s.track&&s.track.length?nearestResort(s.track[0][0],s.track[0][1]):"");
+      if(rn) res[rn]=(res[rn]||0)+1;
+    });
+    var fav="",fc=0; for(var k in res){ if(res[k]>fc){ fc=res[k]; fav=k; } }
+    w.fav=fav; w.favCount=fc;
+    var h=use.length?hemi(use[use.length-1]):1, y=seasonKey(Date.now(),h);
+    w.season=h<0?(""+y):(y+"/"+(""+(y+1)).slice(2));
+    return w;
+  }
   function saveSessions(a){
     try{ localStorage.setItem("skiday.sessions",JSON.stringify(a)); return true; }
     catch(e){ for(var i=0;i<a.length;i++){ if(a[i].track&&a[i].track.length>60) a[i].track=downsample(a[i].track,60); }
@@ -1018,6 +1048,7 @@
        '</div>';
       h+='<div class="rsub" style="margin-bottom:14px">'+all.length+' day'+(all.length>1?'s':'')+' · '+Math.round(tv)+' m vertical · '+fmtDist(td)+' '+distUnit()+'</div>';
       h+=recHTML;
+      h+='<button id="rWrapped" class="wrapbtn">🎁 SkiDay Wrapped — your season recap</button>';
       // segments — runs you've ridden more than once
       var segs=computeSegments(all);
       if(segs.length){
@@ -1041,6 +1072,59 @@
     Array.prototype.forEach.call(elReportBody.querySelectorAll(".daycard"),function(el){
       el.onclick=function(){ var id=+el.getAttribute("data-id"); var ses=loadSessions().filter(function(x){return x.id===id;})[0]; if(ses) openReport(ses); }; });
     var cl=$("rClear"); if(cl) armDelete(cl,function(){ saveSessions([]); openHistory(); });
+    var wb=$("rWrapped"); if(wb) wb.onclick=openWrapped;
+  }
+  // ---- Wrapped view + shareable recap image ----
+  function wrappedHTML(w){
+    var head=w.scope==="season"?("Season "+w.season):"All time";
+    var h='<div class="wraphero"><div class="wrapkick">🎿 SKIDAY WRAPPED</div>'+
+      '<div class="wrapseason">'+head+'</div>'+
+      '<div class="wrapbig"><span class="mono">'+Math.round(w.vert).toLocaleString()+'</span><small>m vertical</small></div></div>';
+    h+='<div class="rgrid">'+
+      rstat(w.days,"","Days on snow",.02)+rstat(w.runs,"","Runs",.05)+rstat(fmtDist(w.dist),distUnit(),"Distance",.08)+
+      '</div><div class="rgrid" style="margin-top:9px">'+
+      rstat(fmtSpeed(w.maxSpeed),speedUnit(),"Top speed",.11)+rstat(Math.round(w.bestDay),"m","Biggest day",.14)+rstat(fmtDur(w.moving),"","On snow",.17)+
+      '</div>';
+    if(w.fav) h+='<div class="wrapfav">🏔 Favourite mountain<br><b>'+w.fav+'</b><span>'+w.favCount+' day'+(w.favCount>1?'s':'')+'</span></div>';
+    h+='<button id="wShare" class="share">📤 Share my season</button>';
+    h+='<div id="reportFoot"><button class="alt" id="wBack">← Your days</button><button id="wClose">Done</button></div>';
+    return h;
+  }
+  function openWrapped(){
+    var all=loadSessions();
+    if(!all.length){ openHistory(); return; }
+    var w=computeWrapped(all);
+    elReportTitle.textContent="SkiDay Wrapped"; elReportBody.innerHTML=wrappedHTML(w); elReportBody.scrollTop=0; elReport.classList.add("show");
+    var sh=$("wShare"); if(sh) sh.onclick=function(){ shareWrapped(w); };
+    var bk=$("wBack"); if(bk) bk.onclick=openHistory;
+    var cl=$("wClose"); if(cl) cl.onclick=closeReport;
+  }
+  function shareWrapped(w){
+    var W=1080,H=1350,c=document.createElement("canvas"); c.width=W; c.height=H; var g=c.getContext("2d");
+    var lin=g.createLinearGradient(0,0,0,H); lin.addColorStop(0,"#0b1733"); lin.addColorStop(1,"#05080f"); g.fillStyle=lin; g.fillRect(0,0,W,H);
+    var r1=g.createRadialGradient(W*0.2,80,0,W*0.2,80,W); r1.addColorStop(0,"rgba(74,168,255,.32)"); r1.addColorStop(1,"rgba(74,168,255,0)"); g.fillStyle=r1; g.fillRect(0,0,W,H);
+    var r2=g.createRadialGradient(W*0.9,H*0.85,0,W*0.9,H*0.85,W*0.9); r2.addColorStop(0,"rgba(124,92,255,.28)"); r2.addColorStop(1,"rgba(124,92,255,0)"); g.fillStyle=r2; g.fillRect(0,0,W,H);
+    function t(txt,x,y,sz,wt,col,al){ g.fillStyle=col; g.textAlign=al||"left"; g.font=(wt||600)+" "+sz+'px -apple-system,"Segoe UI",Roboto,sans-serif'; g.fillText(txt,x,y); }
+    var P=80;
+    t("🎿 SKIDAY WRAPPED", P, 120, 36, 800, "#4aa8ff");
+    t(w.scope==="season"?("Season "+w.season):"All time", P, 200, 44, 700, "#8ea3c4");
+    var vv=Math.round(w.vert).toLocaleString();
+    t(vv, P, 400, 150, 800, "#ffffff"); t("metres descended", P, 452, 34, 600, "#8ea3c4");
+    var rows=[["Days on snow",""+w.days,""],["Runs",""+w.runs,""],["Distance",fmtDist(w.dist),distUnit()],
+      ["Top speed",fmtSpeed(w.maxSpeed),speedUnit()],["Biggest day",""+Math.round(w.bestDay),"m"],["On snow",fmtDur(w.moving),""]];
+    var gx=P,gy=560,gw=(W-2*P)/2,gh=120;
+    rows.forEach(function(r,i){ var x=gx+gw*(i%2),y=gy+gh*Math.floor(i/2);
+      t(r[0].toUpperCase(),x,y,24,600,"#61738f");
+      t(r[1],x,y+58,58,800,"#eef4ff"); if(r[2]) t(r[2],x+g.measureText(r[1]).width+12,y+58,26,600,"#8ea3c4"); });
+    if(w.fav){ var fy=gy+gh*3+30; t("🏔 FAVOURITE MOUNTAIN",P,fy,26,600,"#61738f"); t(w.fav,P,fy+66,56,800,"#eef4ff");
+      t(w.favCount+" day"+(w.favCount>1?"s":""),W-P,fy+66,34,600,"#8ea3c4","right"); }
+    t("Tracked on-device with SkiDay", P, H-70, 30, 600, "#61738f");
+    c.toBlob(function(blob){ if(!blob) return;
+      try{ var file=new File([blob],"skiday-wrapped.png",{type:"image/png"});
+        if(navigator.canShare && navigator.canShare({files:[file]})){ navigator.share({files:[file],title:"My SkiDay Wrapped",text:w.days+" days, "+Math.round(w.vert)+"m vertical"}).catch(function(){}); return; }
+      }catch(e){}
+      var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="skiday-wrapped.png"; document.body.appendChild(a); a.click(); a.remove();
+    },"image/png");
   }
   function closeReport(){ elReport.classList.remove("show"); }
 
