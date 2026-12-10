@@ -78,6 +78,9 @@
     backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--shadow-sm);
     transition:transform var(--m,.15s) var(--ease),background .2s var(--ease)}
   .chip:active{transform:scale(.95)}
+  .ic{display:inline-block;vertical-align:-0.18em;flex:none}
+  .chip .ic{vertical-align:-0.22em;margin-right:1px}
+  .iconbtn .ic{vertical-align:middle}
   #demoBtn{top:calc(var(--safe-t) + 46px)} #demoBtn .pt{color:var(--accent)}
   #daysBtn{top:calc(var(--safe-t) + 88px)}
   #resortsBtn{top:calc(var(--safe-t) + 130px)}
@@ -299,9 +302,9 @@
     <div id="gps"><span id="dot"></span><span id="gpsTxt">Starting…</span></div>
   </div>
 
-  <button id="demoBtn" class="chip" data-enter style="animation-delay:.05s"><span class="pt">▶</span> Niseko demo</button>
-  <button id="daysBtn" class="chip" data-enter style="animation-delay:.12s">📅 Days</button>
-  <button id="resortsBtn" class="chip" data-enter style="animation-delay:.19s">🏔 Resorts</button>
+  <button id="demoBtn" class="chip" data-enter style="animation-delay:.05s"><svg class="ic pt" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" stroke="none" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg> Niseko demo</button>
+  <button id="daysBtn" class="chip" data-enter style="animation-delay:.12s"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg> Days</button>
+  <button id="resortsBtn" class="chip" data-enter style="animation-delay:.19s"><svg class="ic" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20l6-10 4 6 2-3 6 7z"/></svg> Resorts</button>
 
   <div id="hero" data-enter>
     <div id="spd" class="mono">0<span class="u">km/h</span></div>
@@ -326,10 +329,10 @@
 
   <div id="ctl" data-enter style="animation-delay:.16s">
     <button id="go">Start</button>
-    <button id="pistes" class="iconbtn" title="Lifts &amp; runs" aria-label="Lifts and runs" aria-pressed="false">🚡</button>
-    <button id="topo" class="iconbtn" title="Terrain map" aria-label="Terrain map" aria-pressed="false">⛰</button>
-    <button id="heat" class="iconbtn" title="My heatmap" aria-label="My heatmap of every run" aria-pressed="false">🔥</button>
-    <button id="recenter" class="iconbtn on" title="Follow me" aria-label="Follow me" aria-pressed="true">◎</button>
+    <button id="pistes" class="iconbtn" title="Lifts &amp; runs" aria-label="Lifts and runs" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l18-2"/><path d="M12 4v4"/><rect x="7" y="8" width="10" height="6" rx="1.5"/><path d="M9.5 14v3M14.5 14v3"/></svg></button>
+    <button id="topo" class="iconbtn" title="Terrain map" aria-label="Terrain map" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
+    <button id="heat" class="iconbtn" title="My heatmap" aria-label="My heatmap of every run" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h4l2 6 4-14 2 8h6"/></svg></button>
+    <button id="recenter" class="iconbtn on" title="Follow me" aria-label="Follow me" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   </div>
 
   <div id="banner"></div>
@@ -349,11 +352,39 @@
   var map, youMarker, youAccuracy, trackGlow, trackLine, pistesLayer=null, pistesOn=false, resortMarker=null;
   var pts=[], lastFix=null, samples=[];
   var maxSpeed=0, totalDist=0, vertDrop=0, curAlt=null;
-  var dispPos=null, speedEMA=0, prevSmoothAlt=null, haveFirstFix=false;
+  var dispPos=null, anchor=null, speedEMA=0, prevSmoothAlt=null, haveFirstFix=false;
   var useMiles=false, ACC_GOOD=25;
   var demoRunning=false, demoTimer=null;
 
   var $=function(id){return document.getElementById(id);};
+  // ---------- clean line-icon set (no emoji in the UI chrome) ----------
+  var ICN={
+    calendar:'<rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/>',
+    mountain:'<path d="M3 20l6-10 4 6 2-3 6 7z"/>',
+    peak:'<path d="M4 20l8-14 8 14z"/><path d="M9 11l3 2 3-2"/>',
+    lift:'<path d="M3 5l18-2"/><path d="M12 4v4"/><rect x="7" y="8" width="10" height="6" rx="1.5"/><path d="M9.5 14v3M14.5 14v3"/>',
+    layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+    activity:'<path d="M3 13h4l2 6 4-14 2 8h6"/>',
+    locate:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    play:'<path d="M7 5l12 7-12 7z" fill="currentColor" stroke="none"/>',
+    share:'<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v6a1 1 0 001 1h12a1 1 0 001-1v-6"/>',
+    trash:'<path d="M4 7h16M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2M6 7l1 13a1 1 0 001 1h8a1 1 0 001-1l1-13"/>',
+    camera:'<path d="M3 8.5a2 2 0 012-2h1.5L8 4.5h8L17.5 6.5H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><circle cx="12" cy="12.5" r="3.3"/>',
+    gift:'<rect x="3" y="9" width="18" height="11.5" rx="1.5"/><path d="M3 9h18M12 9v11.5M12 9c-3-4-7-1.5-4.5 1M12 9c3-4 7-1.5 4.5 1"/>',
+    trophy:'<path d="M7 4h10v5a5 5 0 01-10 0zM5 5H3a3 3 0 003 4M19 5h2a3 3 0 01-3 4M9 20h6M12 14v6"/>',
+    bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+    flag:'<path d="M5 21V4l7 2 7-2v11l-7 2-7-2z"/>',
+    flame:'<path d="M12 3c3 4 6 6 6 10a6 6 0 11-12 0c0-2 .8-3.3 2-4.5 0 2 1 3 2 3 0-3 0-6 2-8.5z"/>',
+    medal:'<circle cx="12" cy="9" r="5"/><path d="M8.5 13l-1.5 8 5-3 5 3-1.5-8"/>',
+    snow:'<path d="M12 2v20M4 7l16 10M20 7L4 17M9 4l3 2 3-2M9 20l3-2 3 2"/>',
+    wind:'<path d="M3 8h11a3 3 0 10-3-3M3 12h15a3 3 0 11-3 3M3 16h9a2.5 2.5 0 11-2.5 2.5"/>',
+    sun:'<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M19.1 4.9l-1.8 1.8M6.7 17.3l-1.8 1.8"/>',
+    cloud:'<path d="M7 18h10a4 4 0 00.5-7.97A5.5 5.5 0 007 9.5 3.75 3.75 0 007 18z"/>',
+    fog:'<path d="M4 9h13a4 4 0 00-7.5-2A3.2 3.2 0 004 9z"/><path d="M4 13h16M6 17h12"/>',
+    storm:'<path d="M7 16h9a4 4 0 00.5-7.97A5.5 5.5 0 007 7.5 3.75 3.75 0 007 16z"/><path d="M12 15l-2 4h3l-2 4"/>'
+  };
+  function ic(n,sz){ sz=sz||18; return '<svg class="ic" viewBox="0 0 24 24" width="'+sz+'" height="'+sz+'" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(ICN[n]||"")+'</svg>'; }
   var elSpd=$("spd"), elHero=$("hero"), elSub=$("subTxt"), elHeroSub=$("heroSub"),
       elMax=$("vMax"), elMaxL=$("lMax"), elAlt=$("vAlt"), elVert=$("vVert"), elDist=$("vDist"),
       elGps=$("gps"), elGpsTxt=$("gpsTxt"), elGo=$("go"), elRecenter=$("recenter"),
@@ -429,14 +460,18 @@
       if(dtg>6 || (dtg>0 && jmp/dtg>55)) gap=true; }   // >6s gap, or implied >55 m/s (not skiing)
 
     // ---- smooth, drift-resistant position ----
-    if(dispPos==null){ dispPos=raw; }
+    // "Anchor" = where we think we're standing. Stationary GPS wanders within roughly its accuracy
+    // radius, so we only leave the anchor once a fix clears a generous still-radius. Inside it we're
+    // parked (frozen) and the dot doesn't budge — this is what kills standing drift at the source.
+    var frozen=false;
+    if(anchor==null){ anchor=raw; dispPos=raw; }
     else {
-      var moved=haversine(dispPos,raw), dead=Math.max(3,acc*0.3);
-      if(moved<dead){ raw=dispPos; }                      // stationary: freeze (kills standing drift)
+      var fromAnchor=haversine(anchor,raw), stillR=Math.max(10,acc*1.5);
+      if(fromAnchor<stillR){ frozen=true; raw=anchor; dispPos=anchor; }   // parked within the noise radius
       else {
-        var alpha = moved>30 ? 0.85 : Math.min(0.7,Math.max(0.3,14/(acc+14)));
+        var alpha = fromAnchor>35 ? 0.9 : Math.min(0.7,Math.max(0.35,16/(acc+16)));
         dispPos=[dispPos[0]+(raw[0]-dispPos[0])*alpha, dispPos[1]+(raw[1]-dispPos[1])*alpha];
-        raw=dispPos;
+        anchor=dispPos; raw=dispPos;                      // genuinely moving: re-anchor to here
       }
     }
     var here=dispPos;
@@ -447,15 +482,18 @@
     if(follow) map.panTo(here,{animate:true,duration:.5});
 
     // ---- speed ----
+    // Prefer the OS Doppler speed (coords.speed, which is -1/null when unknown); fall back to
+    // distance/time between fixes. Then kill drift: if the smoother says we're parked (frozen),
+    // or the value is under a real-movement floor, the phone is standing still -> read 0.0.
     var ms=c.speed;
     if(ms==null||isNaN(ms)||ms<0){ if(lastFix){ var dt=(p.timestamp-lastFix.t)/1000; if(dt>0) ms=haversine([lastFix.lat,lastFix.lng],here)/dt; } }
     if(ms==null||isNaN(ms)||ms<0) ms=0;
-    if(ms<0.6) ms=0;
+    if(frozen || ms<1.1) ms=0;                            // ~4 km/h floor; frozen position = parked
     speedEMA=speedEMA*0.5+ms*0.5;
-    var shown=speedEMA<0.3?0:speedEMA;
+    var shown=speedEMA<0.55?0:speedEMA;                   // settle the EMA tail back to a clean 0
 
     if(tracking){
-      var good=acc<ACC_GOOD && !gap;
+      var good=acc<ACC_GOOD && !gap && !frozen;           // drift never feeds max-speed/distance/vert
       if(good && shown>maxSpeed){ maxSpeed=shown; heroPop(); }
       if(lastFix && good){ var step=haversine([lastFix.lat,lastFix.lng],here); if(step>Math.max(5,acc*0.5)) totalDist+=step; }
       if(good && c.altitude!=null && !isNaN(c.altitude)){
@@ -516,7 +554,7 @@
     if(heatOn){
       var all=loadSessions();
       if(!all.length){ heatOn=false; elHeat.setAttribute("aria-pressed","false");
-        banner("No saved days yet — your heatmap fills in as you record runs. Try the <b>▶ Niseko demo</b> or hit <b>Start</b>.",[{label:"OK",ghost:true}]); return; }
+        banner("No saved days yet — your heatmap fills in as you record runs. Try the <b>Niseko demo</b> or hit <b>Start</b>.",[{label:"OK",ghost:true}]); return; }
       heatLayer=L.layerGroup(); var allPts=[];
       all.forEach(function(s){ if(!s.track||s.track.length<2) return;
         var ll=s.track.map(function(p){ return [p[0],p[1]]; });
@@ -537,7 +575,7 @@
   // Centre coords looked up from OpenStreetMap / Wikipedia / snow-forecast (Dec 2026); the
   // runs themselves come from the OpenSnowMap pistes overlay, so a tap lands on real geometry.
   var RESORTS=[
-    {c:"🇯🇵 Japan", flag:"🇯🇵", list:[
+    {c:"Japan", flag:"", list:[
       {n:"Niseko United", r:"Hokkaido · 4 interlinked areas", lat:42.8700, lng:140.6620, z:13},
       {n:"Rusutsu Resort", r:"Hokkaido · tree runs", lat:42.7330, lng:140.8830, z:13},
       {n:"Furano", r:"Hokkaido · dry powder", lat:43.3400, lng:142.3600, z:13},
@@ -545,14 +583,14 @@
       {n:"Nozawa Onsen", r:"Nagano · onsen village", lat:36.9200, lng:138.4600, z:14},
       {n:"Zao Onsen", r:"Yamagata · snow monsters", lat:38.1440, lng:140.4400, z:13}
     ]},
-    {c:"🇦🇺 Australia", flag:"🇦🇺", list:[
+    {c:"Australia", flag:"", list:[
       {n:"Thredbo", r:"NSW · biggest vertical", lat:-36.5047, lng:148.3056, z:13},
       {n:"Perisher", r:"NSW · largest in AU", lat:-36.4000, lng:148.4100, z:13},
       {n:"Mt Buller", r:"Victoria · closest to Melbourne", lat:-37.1330, lng:146.4170, z:14},
       {n:"Falls Creek", r:"Victoria · ski-in village", lat:-36.8700, lng:147.2700, z:13},
       {n:"Mt Hotham", r:"Victoria · steep & deep", lat:-36.9753, lng:147.1328, z:13}
     ]},
-    {c:"🇨🇳 China", flag:"🇨🇳", list:[
+    {c:"China", flag:"", list:[
       {n:"Yabuli", r:"Heilongjiang · largest in China", lat:44.7815, lng:128.4502, z:13},
       {n:"Chongli (Genting / Secret Garden)", r:"Hebei · 2022 Olympic snow zone", lat:40.9224, lng:115.4471, z:13},
       {n:"Wanda Changbaishan", r:"Jilin · destination resort", lat:42.1756, lng:127.4842, z:12}
@@ -574,7 +612,7 @@
   function resortRow(r,flag,favs){
     var fav=favs.indexOf(r.n)>=0, nm=r.n.replace(/"/g,'&quot;');
     return '<div class="rrow" data-lat="'+r.lat+'" data-lng="'+r.lng+'" data-z="'+r.z+'" data-n="'+nm+'">'+
-      '<span class="flag">'+flag+'</span>'+
+      '<span class="flag">'+ic("mountain",16)+'</span>'+
       '<div class="rn"><div class="t">'+r.n+'</div><div class="s">'+r.r+'</div></div>'+
       '<button class="favb'+(fav?' on':'')+'" data-n="'+nm+'" aria-label="Favourite">'+(fav?'★':'☆')+'</button>'+
       '<span class="gov">›</span></div>';
@@ -612,7 +650,7 @@
         icon:L.divIcon({className:"",iconSize:[0,0],iconAnchor:[0,0],html:""})});
     }
     resortMarker.setIcon(L.divIcon({className:"",iconSize:[1,1],iconAnchor:[1,22],
-      html:'<div class="resortPin"><b>🏔</b>'+(name||"").replace(/</g,"&lt;")+'</div>'}));
+      html:'<div class="resortPin"><b>'+ic("mountain",15)+'</b>'+(name||"").replace(/</g,"&lt;")+'</div>'}));
     resortMarker.setLatLng([lat,lng]).addTo(map);
     map.flyTo([lat,lng],z,{animate:true,duration:.9});
     banner("<b>"+(name||"Resort").replace(/</g,"&lt;")+"</b><br>Lifts &amp; runs are on. Tap <b>◎</b> to return to your location.");
@@ -809,15 +847,15 @@
     keys.forEach(function(k){ if(prev){ cur=(Math.round((new Date(k)-new Date(prev))/86400000)===1)?cur+1:1; } else cur=1; if(cur>longest)longest=cur; prev=k; });
     var kmh=st.maxEver*3.6;
     var badges=[
-      {i:"⛷️",n:"First tracks",d:"Record your first day",e:all.length>=1,p:Math.min(1,all.length/1)},
-      {i:"🏔️",n:"Vertical K",d:"1,000 m in one day",e:st.bestDay>=1000,p:Math.min(1,st.bestDay/1000)},
-      {i:"💨",n:"Ton-up",d:"Hit 100 km/h",e:kmh>=100,p:Math.min(1,kmh/100)},
-      {i:"📅",n:"Regular",d:"5 days on snow",e:st.days>=5,p:Math.min(1,st.days/5)},
-      {i:"🎿",n:"Season rider",d:"25 days on snow",e:st.days>=25,p:Math.min(1,st.days/25)},
-      {i:"🗻",n:"Everest",d:"8,848 m lifetime",e:st.vertLife>=8848,p:Math.min(1,st.vertLife/8848)},
-      {i:"🏂",n:"Big mountain",d:"50,000 m lifetime",e:st.vertLife>=50000,p:Math.min(1,st.vertLife/50000)},
-      {i:"🔥",n:"On a streak",d:"3 days in a row",e:longest>=3,p:Math.min(1,longest/3)},
-      {i:"🌏",n:"Passport",d:"3 different resorts",e:nR>=3,p:Math.min(1,nR/3)}
+      {i:"flag",n:"First tracks",d:"Record your first day",e:all.length>=1,p:Math.min(1,all.length/1)},
+      {i:"mountain",n:"Vertical K",d:"1,000 m in one day",e:st.bestDay>=1000,p:Math.min(1,st.bestDay/1000)},
+      {i:"bolt",n:"Ton-up",d:"Hit 100 km/h",e:kmh>=100,p:Math.min(1,kmh/100)},
+      {i:"calendar",n:"Regular",d:"5 days on snow",e:st.days>=5,p:Math.min(1,st.days/5)},
+      {i:"medal",n:"Season rider",d:"25 days on snow",e:st.days>=25,p:Math.min(1,st.days/25)},
+      {i:"peak",n:"Everest",d:"8,848 m lifetime",e:st.vertLife>=8848,p:Math.min(1,st.vertLife/8848)},
+      {i:"layers",n:"Big mountain",d:"50,000 m lifetime",e:st.vertLife>=50000,p:Math.min(1,st.vertLife/50000)},
+      {i:"flame",n:"On a streak",d:"3 days in a row",e:longest>=3,p:Math.min(1,longest/3)},
+      {i:"globe",n:"Passport",d:"3 different resorts",e:nR>=3,p:Math.min(1,nR/3)}
     ];
     return {badges:badges,resorts:resorts,nResorts:nR,streak:longest};
   }
@@ -825,10 +863,10 @@
     var b=computeBadges(all), got=0; b.badges.forEach(function(x){ if(x.e)got++; });
     var h='<div class="rsec">Badges · '+got+'/'+b.badges.length+'</div><div class="badges">';
     b.badges.forEach(function(x){
-      h+='<div class="badge'+(x.e?' got':'')+'"><div class="bi">'+x.i+'</div><div class="bn">'+x.n+'</div><div class="bd">'+x.d+'</div>'+
+      h+='<div class="badge'+(x.e?' got':'')+'"><div class="bi">'+ic(x.i,26)+'</div><div class="bn">'+x.n+'</div><div class="bd">'+x.d+'</div>'+
          (!x.e&&x.p!=null?'<div class="bp"><i style="width:'+Math.round(x.p*100)+'%"></i></div>':'')+'</div>'; });
     h+='</div>';
-    if(b.nResorts){ h+='<div class="passport"><span class="plab">🌏 Passport · '+b.nResorts+'</span>'+
+    if(b.nResorts){ h+='<div class="passport"><span class="plab">'+ic("globe",14)+' Passport · '+b.nResorts+'</span>'+
       b.resorts.map(function(r){ return '<span class="pchip">'+r+'</span>'; }).join("")+'</div>'; }
     return h;
   }
@@ -869,7 +907,7 @@
     var prior=loadSessions(); var sess=buildSession(opts.tag||""); var pb=detectPB(prior,sess);
     var all=prior.slice(); all.push(sess); saveSessions(all);
     openReport(sess,pb); if(pb.length) confetti();
-    elSub.innerHTML='Day saved. Tap <b style="color:#27d98a">Start</b> again or <b>📅 Days</b>.';
+    elSub.innerHTML='Day saved. Tap <b style="color:#27d98a">Start</b> again or <b>Days</b>.';
   }
 
   function fmtDur(ms){ var m=Math.round(ms/60000); if(m<60) return m+" min"; return Math.floor(m/60)+"h "+(m%60)+"m"; }
@@ -1027,7 +1065,7 @@
   function saveNote(sid,text){ try{ var all=loadSessions(); for(var i=0;i<all.length;i++){ if(all[i].id===sid){ all[i].note=text; break; } } saveSessions(all); }catch(e){} }
 
   function reportHTML(s,pb){
-    var h=(pb&&pb.length?'<div class="pbbadge">⭐ New personal best — '+pb.join(", ")+'!</div>':'')+
+    var h=(pb&&pb.length?'<div class="pbbadge">'+ic("trophy",16)+' New personal best — '+pb.join(", ")+'</div>':'')+
       '<div class="rtitle">'+(s.tag?s.tag+' · ':'')+fmtDate(s.startTs)+'</div>'+
       '<div class="rsub">'+fmtTime(s.startTs)+' – '+fmtTime(s.endTs)+' · '+fmtDur(s.durationMs)+'</div>'+
       '<div class="rgrid">'+
@@ -1064,11 +1102,11 @@
     h+='<div class="rsec">Journal</div><div class="rcard jcard">'+
        '<textarea id="jNote" class="jnote" rows="2" placeholder="How was the day? Snow, crew, that one run…">'+(s.note?esc(s.note):'')+'</textarea>'+
        '<div id="photoStrip" class="pstrip"></div>'+
-       '<label class="addphoto" for="jFile">📷 Add photo</label>'+
+       '<label class="addphoto" for="jFile">'+ic("camera",15)+' Add photo</label>'+
        '<input id="jFile" type="file" accept="image/*" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none" /></div>';
-    h+='<button id="rShare" class="share" data-id="'+s.id+'">📤 Share day</button>';
-    h+='<div id="reportFoot"><button class="alt danger" id="rDel" data-id="'+s.id+'">🗑 Delete</button>'+
-       '<button class="alt" id="rDays">📅 All days</button><button id="rClose2">Done</button></div>';
+    h+='<button id="rShare" class="share" data-id="'+s.id+'">'+ic("share",16)+' Share day</button>';
+    h+='<div id="reportFoot"><button class="alt danger" id="rDel" data-id="'+s.id+'">'+ic("trash",15)+' Delete</button>'+
+       '<button class="alt" id="rDays">'+ic("calendar",15)+' All days</button><button id="rClose2">Done</button></div>';
     return h;
   }
   // ---- share the day as an image (native share sheet on iOS, else download) ----
@@ -1079,7 +1117,7 @@
     var r2=g.createRadialGradient(W,160,0,W,160,W*0.9); r2.addColorStop(0,"rgba(124,92,255,.26)"); r2.addColorStop(1,"rgba(124,92,255,0)"); g.fillStyle=r2; g.fillRect(0,0,W,H);
     function t(txt,x,y,size,weight,color,align){ g.fillStyle=color; g.textAlign=align||"left"; g.font=(weight||600)+" "+size+'px -apple-system,"Segoe UI",Roboto,sans-serif'; g.fillText(txt,x,y); }
     var P=80;
-    t("◆ SKIDAY", P, 115, 34, 700, "#4aa8ff");
+    t("SKIDAY", P, 115, 34, 800, "#4aa8ff");
     t(fmtDate(s.startTs), W-P, 115, 32, 600, "#8ea3c4", "right");
     t(s.tag||"Ski day", P, 225, 66, 800, "#eef4ff");
     var vv=Math.round(s.vertical)+""; t(vv, P, 440, 180, 800, "#ffffff");
@@ -1117,9 +1155,10 @@
   // ---------- weather for the day (Open-Meteo, free, no key) ----------
   // Fetched once per saved day, then cached in the session (s.wx) so it shows offline on the
   // mountain. WMO weather codes -> icon + label. Degrades quietly if offline and uncached.
-  function wxIcon(c){ c=+c; if(c===0)return"☀️"; if(c<=2)return"🌤️"; if(c===3)return"☁️"; if(c===45||c===48)return"🌫️";
-    if(c>=51&&c<=57)return"🌦️"; if(c>=61&&c<=67)return"🌧️"; if(c>=71&&c<=77)return"🌨️"; if(c>=80&&c<=82)return"🌧️";
-    if(c>=85&&c<=86)return"❄️"; if(c>=95)return"⛈️"; return"🌡️"; }
+  function wxIcon(c){ c=+c; var n="cloud";
+    if(c===0||c<=2) n="sun"; else if(c===3) n="cloud"; else if(c===45||c===48) n="fog";
+    else if(c>=51&&c<=67) n="cloud"; else if(c>=71&&c<=77) n="snow"; else if(c>=80&&c<=82) n="cloud";
+    else if(c>=85&&c<=86) n="snow"; else if(c>=95) n="storm"; return ic(n,20); }
   function wxLabel(c){ c=+c; if(c===0)return"Clear"; if(c<=2)return"Partly cloudy"; if(c===3)return"Overcast";
     if(c===45||c===48)return"Fog"; if(c>=51&&c<=57)return"Drizzle"; if(c>=61&&c<=67)return"Rain";
     if(c===71||c===73||c===75||c===77)return"Snow"; if(c>=80&&c<=82)return"Rain showers"; if(c>=85&&c<=86)return"Snow showers";
@@ -1151,8 +1190,8 @@
   function weatherHTML(s){
     if(s.wx){ var w=s.wx, bits=[];
       if(w.hi!=null) bits.push('<span><b class="mono">'+Math.round(w.hi)+(w.lo!=null?'/'+Math.round(w.lo):'')+'</b>'+w.uT+'</span>');
-      if(w.snow!=null) bits.push('<span>❄ <b class="mono">'+(Math.round(w.snow*10)/10)+'</b> '+w.uS+'</span>');
-      if(w.wind!=null) bits.push('<span>💨 <b class="mono">'+Math.round(w.wind)+'</b> '+w.uW+'</span>');
+      if(w.snow!=null) bits.push('<span>'+ic("snow",13)+' <b class="mono">'+(Math.round(w.snow*10)/10)+'</b> '+w.uS+'</span>');
+      if(w.wind!=null) bits.push('<span>'+ic("wind",13)+' <b class="mono">'+Math.round(w.wind)+'</b> '+w.uW+'</span>');
       return '<div class="wxrow"><div class="wxmain">'+wxIcon(w.code)+' <span>'+wxLabel(w.code)+'</span></div>'+
         '<div class="wxstats">'+bits.join("")+'</div></div>';
     }
@@ -1174,15 +1213,15 @@
     var note=$("jNote"); if(note) note.addEventListener("change",function(){ saveNote(s.id,note.value); s.note=note.value; });
     var file=$("jFile"); if(file) file.addEventListener("change",function(){ var f=file.files&&file.files[0]; if(!f) return;
       var lbl=elReportBody.querySelector(".addphoto"); if(lbl) lbl.textContent="Adding…";
-      addPhoto(s.id,f,function(res){ file.value=""; if(lbl) lbl.textContent="📷 Add photo";
-        if(res==="full"){ if(lbl) lbl.textContent="Max 12 photos"; setTimeout(function(){ if(lbl)lbl.textContent="📷 Add photo"; },1800); return; }
+      addPhoto(s.id,f,function(res){ file.value=""; if(lbl) lbl.innerHTML=ic("camera",15)+" Add photo";
+        if(res==="full"){ if(lbl) lbl.textContent="Max 12 photos"; setTimeout(function(){ if(lbl)lbl.innerHTML=ic("camera",15)+" Add photo"; },1800); return; }
         renderPhotos(s.id); }); });
     renderPhotos(s.id);
   }
   function openHistory(){
     var all=loadSessions().slice().reverse();
     elReportTitle.textContent="Your days"; var h="";
-    if(!all.length){ h='<div class="empty">No days saved yet.<br>Tap <b style="color:#4aa8ff">Start</b> and record a run — or try the <b style="color:#4aa8ff">▶ Niseko demo</b>.</div>'; }
+    if(!all.length){ h='<div class="empty">No days saved yet.<br>Tap <b style="color:#4aa8ff">Start</b> and record a run — or try the <b style="color:#4aa8ff">Niseko demo</b>.</div>'; }
     else { var tv=0,td=0; all.forEach(function(s){ tv+=s.vertical; td+=s.totalDist; });
       var st=computeStats(all);
       var recHTML='<div class="rsec">Records</div><div class="rgrid">'+
@@ -1196,7 +1235,7 @@
        '</div>';
       h+='<div class="rsub" style="margin-bottom:14px">'+all.length+' day'+(all.length>1?'s':'')+' · '+Math.round(tv)+' m vertical · '+fmtDist(td)+' '+distUnit()+'</div>';
       h+=recHTML;
-      h+='<button id="rWrapped" class="wrapbtn">🎁 SkiDay Wrapped — your season recap</button>';
+      h+='<button id="rWrapped" class="wrapbtn">'+ic("gift",16)+' SkiDay Wrapped — your season recap</button>';
       h+=badgesHTML(all);
       // segments — runs you've ridden more than once
       var segs=computeSegments(all);
@@ -1204,7 +1243,7 @@
         h+='<div class="rsec">Segments · beat your best</div>';
         segs.slice(0,12).forEach(function(g){
           var delta=Math.round((g.last-g.best)/1000);
-          var tag=g.isPB?'<span class="segpb">🏆 PB</span>'
+          var tag=g.isPB?'<span class="segpb">'+ic("trophy",13)+' PB</span>'
                  :'<span class="segoff">+'+delta+'s</span>';
           h+='<div class="segcard"><div class="segtop"><div class="segn">'+g.name+'</div>'+
              '<div class="segmeta">'+g.vert+' m · ridden '+g.count+'×</div></div>'+
@@ -1216,7 +1255,7 @@
       all.forEach(function(s){ h+='<div class="daycard" data-id="'+s.id+'"><div class="dd"><div class="t">'+(s.tag?s.tag+' · ':'')+fmtDate(s.startTs)+'</div>'+
         '<div class="s">'+s.runCount+' runs · '+fmtDist(s.totalDist)+' '+distUnit()+' · '+fmtSpeed(s.maxSpeed)+' '+speedUnit()+' max</div></div>'+
         '<div class="big mono">'+Math.round(s.vertical)+'<small> m</small></div></div>'; });
-      h+='<div id="reportFoot"><button class="alt danger" id="rClear">🗑 Clear all days</button></div>'; }
+      h+='<div id="reportFoot"><button class="alt danger" id="rClear">'+ic("trash",15)+' Clear all days</button></div>'; }
     elReportBody.innerHTML=h; elReportBody.scrollTop=0; elReport.classList.add("show");
     Array.prototype.forEach.call(elReportBody.querySelectorAll(".daycard"),function(el){
       el.onclick=function(){ var id=+el.getAttribute("data-id"); var ses=loadSessions().filter(function(x){return x.id===id;})[0]; if(ses) openReport(ses); }; });
@@ -1226,7 +1265,7 @@
   // ---- Wrapped view + shareable recap image ----
   function wrappedHTML(w){
     var head=w.scope==="season"?("Season "+w.season):"All time";
-    var h='<div class="wraphero"><div class="wrapkick">🎿 SKIDAY WRAPPED</div>'+
+    var h='<div class="wraphero"><div class="wrapkick">SKIDAY WRAPPED</div>'+
       '<div class="wrapseason">'+head+'</div>'+
       '<div class="wrapbig"><span class="mono">'+Math.round(w.vert).toLocaleString()+'</span><small>m vertical</small></div></div>';
     h+='<div class="rgrid">'+
@@ -1234,8 +1273,8 @@
       '</div><div class="rgrid" style="margin-top:9px">'+
       rstat(fmtSpeed(w.maxSpeed),speedUnit(),"Top speed",.11)+rstat(Math.round(w.bestDay),"m","Biggest day",.14)+rstat(fmtDur(w.moving),"","On snow",.17)+
       '</div>';
-    if(w.fav) h+='<div class="wrapfav">🏔 Favourite mountain<br><b>'+w.fav+'</b><span>'+w.favCount+' day'+(w.favCount>1?'s':'')+'</span></div>';
-    h+='<button id="wShare" class="share">📤 Share my season</button>';
+    if(w.fav) h+='<div class="wrapfav">Favourite mountain<br><b>'+w.fav+'</b><span>'+w.favCount+' day'+(w.favCount>1?'s':'')+'</span></div>';
+    h+='<button id="wShare" class="share">'+ic("share",16)+' Share my season</button>';
     h+='<div id="reportFoot"><button class="alt" id="wBack">← Your days</button><button id="wClose">Done</button></div>';
     return h;
   }
@@ -1255,7 +1294,7 @@
     var r2=g.createRadialGradient(W*0.9,H*0.85,0,W*0.9,H*0.85,W*0.9); r2.addColorStop(0,"rgba(124,92,255,.28)"); r2.addColorStop(1,"rgba(124,92,255,0)"); g.fillStyle=r2; g.fillRect(0,0,W,H);
     function t(txt,x,y,sz,wt,col,al){ g.fillStyle=col; g.textAlign=al||"left"; g.font=(wt||600)+" "+sz+'px -apple-system,"Segoe UI",Roboto,sans-serif'; g.fillText(txt,x,y); }
     var P=80;
-    t("🎿 SKIDAY WRAPPED", P, 120, 36, 800, "#4aa8ff");
+    t("SKIDAY WRAPPED", P, 120, 36, 800, "#4aa8ff");
     t(w.scope==="season"?("Season "+w.season):"All time", P, 200, 44, 700, "#8ea3c4");
     var vv=Math.round(w.vert).toLocaleString();
     t(vv, P, 400, 150, 800, "#ffffff"); t("metres descended", P, 452, 34, 600, "#8ea3c4");
@@ -1265,7 +1304,7 @@
     rows.forEach(function(r,i){ var x=gx+gw*(i%2),y=gy+gh*Math.floor(i/2);
       t(r[0].toUpperCase(),x,y,24,600,"#61738f");
       t(r[1],x,y+58,58,800,"#eef4ff"); if(r[2]) t(r[2],x+g.measureText(r[1]).width+12,y+58,26,600,"#8ea3c4"); });
-    if(w.fav){ var fy=gy+gh*3+30; t("🏔 FAVOURITE MOUNTAIN",P,fy,26,600,"#61738f"); t(w.fav,P,fy+66,56,800,"#eef4ff");
+    if(w.fav){ var fy=gy+gh*3+30; t("FAVOURITE MOUNTAIN",P,fy,26,600,"#61738f"); t(w.fav,P,fy+66,56,800,"#eef4ff");
       t(w.favCount+" day"+(w.favCount>1?"s":""),W-P,fy+66,34,600,"#8ea3c4","right"); }
     t("Tracked on-device with SkiDay", P, H-70, 30, 600, "#61738f");
     c.toBlob(function(blob){ if(!blob) return;
@@ -1358,8 +1397,8 @@
   // ---------- boot ----------
   if(!checkRecover()){
     banner("<b>Welcome to SkiDay.</b> Allow location when iPhone asks — you'll appear on the map. "+
-      "Tap <b>🏔 Resorts</b> to jump to a mountain, <b>🚡</b> for lifts &amp; runs, <b>📅 Days</b> for saved reports, or try a full day with <b>▶ Niseko demo</b>.",
-      [{label:"Got it",ghost:true},{label:"▶ Try Niseko demo",fn:startDemo}], true);
+      "Tap <b>Resorts</b> to jump to a mountain, the lift button for lifts &amp; runs, <b>Days</b> for saved reports, or try a full day with <b>Niseko demo</b>.",
+      [{label:"Got it",ghost:true},{label:"Try Niseko demo",fn:startDemo}], true);
   }
   startGeo(); render(0);
   setTimeout(maybeA2HS, 14000);   // after the welcome banner has had its moment
