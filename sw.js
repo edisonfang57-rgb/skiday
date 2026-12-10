@@ -1,5 +1,5 @@
 /* SkiDay service worker — offline-first app shell + cached map tiles */
-const VERSION = "skiday-v22";
+const VERSION = "skiday-v23";
 const SHELL = VERSION + "-shell";
 const LIB   = VERSION + "-lib";
 const TILES = VERSION + "-tiles";
