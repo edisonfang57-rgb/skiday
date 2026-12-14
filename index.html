@@ -200,17 +200,34 @@
     white-space:nowrap;box-shadow:var(--shadow-sm);transform:translateY(-6px)}
   .gatePin .gid{color:var(--amber)}
   .gatePin.exp{border-color:rgba(236,59,59,.6)} .gatePin.adv{border-color:rgba(240,144,42,.6)}
+  .gatePin.int{border-color:rgba(36,199,170,.6)}
   .gchip{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
     padding:3px 9px;border-radius:999px;vertical-align:middle;flex:none}
   .gchip.exp{background:rgba(236,59,59,.16);color:#ff8a8a;border:1px solid rgba(236,59,59,.4)}
   .gchip.adv{background:rgba(240,144,42,.16);color:#f6b36a;border:1px solid rgba(240,144,42,.4)}
+  .gchip.int{background:rgba(36,199,170,.16);color:#6fe3cf;border:1px solid rgba(36,199,170,.4)}
+  .grange{color:var(--dim2);font-size:12px;margin-top:4px}
+  .gbadge{display:inline-block;font-size:11px;font-weight:600;padding:5px 11px;border-radius:999px;margin:10px 6px 0 0}
+  .gbadge.step{background:rgba(36,199,170,.14);color:#7fe8d6;border:1px solid rgba(36,199,170,.3)}
+  .gbadge.thin{background:var(--card);color:var(--dim);border:1px solid var(--stroke)}
+  .gfact{margin-top:12px}
+  .gfact .k{font-size:10px;color:var(--dim2);text-transform:uppercase;letter-spacing:.06em;font-weight:700;margin-bottom:3px}
+  .gfact .v{color:var(--txt);font-size:13.5px;line-height:1.5}
+  .gfact.hz .v{color:#f6c6a0}
+  .glink{display:flex;align-items:center;gap:11px;background:var(--card);border:1px solid var(--stroke);
+    border-radius:14px;padding:13px 14px;margin-bottom:9px;color:var(--txt);text-decoration:none}
+  .glink:active{transform:scale(.99)} .glink .gli{color:var(--accent);flex:none}
+  .glink .gltx{flex:1;min-width:0} .glink .gltx b{font-size:14px;font-weight:600;display:block}
+  .glink .gltx small{font-size:11.5px;color:var(--dim)} .glink .glar{color:var(--dim2);flex:none}
   .gdesc{color:var(--dim);font-size:13.5px;line-height:1.55;margin-top:10px}
   .gret{color:var(--dim);font-size:13px;margin-top:12px;display:flex;gap:7px;align-items:flex-start;
     background:var(--card);border:1px solid var(--stroke);border-radius:13px;padding:11px 13px}
   .gret b{color:var(--accent);font-weight:600}
   .gsafe{margin-top:20px;padding:13px 15px;border-radius:14px;background:rgba(236,59,59,.08);
     border:1px solid rgba(236,59,59,.28);color:var(--dim);font-size:12px;line-height:1.55}
-  .gsafe b{color:#ff9a9a}
+  .gsafe b{color:#ff9a9a} .gsafe b .ic{vertical-align:-2px;margin-right:2px}
+  .grules{margin:2px 0 0;padding-left:20px;color:var(--dim);font-size:13px;line-height:1.5}
+  .grules li{margin-bottom:6px}
   .gback{background:var(--card);border:1px solid var(--stroke);border-radius:11px;font-size:13px;
     padding:8px 13px;color:var(--txt);margin-bottom:14px}
   .gbtn{width:100%;margin-top:14px;padding:13px;border-radius:14px;border:1px solid var(--stroke-strong);
@@ -477,6 +494,8 @@
     globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     flag:'<path d="M5 21V4l7 2 7-2v11l-7 2-7-2z"/>',
     gate:'<path d="M3 20h18M5 20V8M19 20V8M5 8h14M9 20v-7h6v7"/>',
+    ext:'<path d="M14 4h6v6M20 4l-9 9M18 13v5a1 1 0 01-1 1H6a1 1 0 01-1-1V7a1 1 0 011-1h5"/>',
+    alert:'<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17.5v.5"/>',
     flame:'<path d="M12 3c3 4 6 6 6 10a6 6 0 11-12 0c0-2 .8-3.3 2-4.5 0 2 1 3 2 3 0-3 0-6 2-8.5z"/>',
     medal:'<circle cx="12" cy="9" r="5"/><path d="M8.5 13l-1.5 8 5-3 5 3-1.5-8"/>',
     snow:'<path d="M12 2v20M4 7l16 10M20 7L4 17M9 4l3 2 3-2M9 20l3-2 3 2"/>',
@@ -779,26 +798,81 @@
   var GATES={
     "Niseko United":{
       center:{lat:42.8700,lng:140.6620,z:13},
-      intro:"Niseko lets you leave the patrolled area through numbered gates onto open avalanche terrain. Gates open only when conditions allow — a closed gate means closed, no exceptions. Beyond them there is no patrol, no grooming and no marked hazards.",
+      intro:"Niseko United is four linked resorts on Mt Annupuri (plus independent Moiwa next door). You may only leave the ski-area boundary through the numbered gates, and only when ski patrol has opened them for the day. Beyond a gate there is no patrol, no grooming and no marked hazards.",
+      // The Niseko Rules, paraphrased short — shown in the guide.
+      rules:["A closed gate is closed — never duck ropes or enter a shut gate.","Gates close in dangerous conditions; patrol decides, not this app.","Check the daily Niseko Avalanche Information bulletin before you go.","You are charged for any search &amp; rescue outside the boundary.","Under-12s must not go out of bounds without a proficient adult."],
       gates:[
-        {id:"G1", name:"L-Ji", area:"Annupuri", diff:"Expert", lat:42.8770, lng:140.6440, ret:"Annupuri base", desc:"Steep trees dropping skier's-left off Annupuri into the O-sawa gully. Commit early — the fall line funnels you down."},
-        {id:"G2", name:"Annupuri Peak", area:"Annupuri", diff:"Expert", lat:42.8783, lng:140.6386, ret:"Annupuri base", desc:"A short bootpack to the summit, then open back-bowl lines. Big exposure up top; mind the wind-loading."},
-        {id:"G3", name:"Hirafu Peak", area:"Grand Hirafu", diff:"Expert", lat:42.8707, lng:140.6880, ret:"Hanazono #3 base or Annupuri base", desc:"A 20–30 min hike from the top lift to the true peak. Classic east-ridge lines; some finish far out and need a long traverse or a road pickup."},
-        {id:"G4", name:"Fujiwara-no-sawa", area:"Hanazono", diff:"Expert", lat:42.8760, lng:140.7050, ret:"Hanazono #3 base", desc:"Lower east-ridge powder off a small hike. Keep right to funnel back toward the Hanazono lifts."},
-        {id:"G5", name:"Hanazono Gate", area:"Hanazono", diff:"Expert", lat:42.8810, lng:140.7060, ret:"under the Hanazono #3 chair", desc:"A mellower eastern face, often first to be skied out. Drops back under the Hanazono #3 chairline."},
-        {id:"G6", name:"Moiwa Peak", area:"Moiwa", diff:"Expert", lat:42.8600, lng:140.6260, ret:"Moiwa base (follow Moiwa signs)", desc:"Reached from neighbouring Niseko Moiwa. Hike for steep, quiet summit lines; Moiwa runs on its own ticket."},
-        {id:"G7", name:"E-Sawa", area:"Annupuri", diff:"Advanced", lat:42.8740, lng:140.6480, ret:"bottom of the Annupuri Gondola", desc:"One of the friendlier gates — mellower gladed terrain that drains near the base of the Annupuri Gondola."},
-        {id:"G8", name:"Hachi-Ban", area:"Annupuri", diff:"Expert", lat:42.8770, lng:140.6520, ret:"bottom of Annupuri", desc:"Tight, committing trees feeding into the O-sawa Bowl. Not a place to lose a partner — regroup often."},
-        {id:"G9", name:"Waterfall", area:"Hanazono / Hirafu", diff:"Advanced", lat:42.8800, lng:140.6950, ret:"Hirafu Gondola, or traverse left to Hanazono", desc:"Flows onto the Holiday run toward the Hirafu Gondola; stay high and left to reach Hanazono instead."},
-        {id:"G10", name:"Moiwa Sidecountry", area:"Moiwa", diff:"Expert", lat:42.8620, lng:140.6300, ret:"Moiwa base (follow Moiwa signs)", desc:"Sidecountry off the Moiwa area. Quiet and steep; know your exit before you drop."},
-        {id:"G11", name:"Mizuno-no-Sawa", area:"Niseko Village", diff:"Expert", lat:42.8550, lng:140.6700, ret:"Niseko Village Gondola", desc:"A designated hike-to zone that patrol avalanche-controls — but still serious, steep terrain. Drops back toward the Niseko Village Gondola."}
+        {id:"G1", name:"L-Ji", area:"Annupuri", diff:"Advanced", range:"Intermediate–advanced", lat:42.8770, lng:140.6440,
+          access:"Skier's right at the top of Annupuri, just below the top of Jumbo Pair #4. No hike.", aspect:"W/SW",
+          terrain:"Tree runs down into Osawa bowl.", ret:"Annupuri base — a natural halfpipe/gully leads you back.",
+          hazards:"Softens in the afternoon sun.",
+          desc:"Tree runs off Annupuri into Osawa bowl; a gully funnels you back to the Annupuri base."},
+        {id:"G2", name:"Annupuri Peak", area:"Annupuri", diff:"Expert", range:"Advanced–expert", hike:"Short hike", lat:42.8783, lng:140.6386,
+          access:"Top of Jumbo Pair #4, then a short hike out.", aspect:"W/SW",
+          terrain:"Tree runs, or traverse right to the Centre Ridge (Naka-one) and open powder fields.", ret:"Annupuri base via the halfpipe/gully.",
+          hazards:"Exposed peak — avoid in high wind or low visibility. Often has an early-afternoon closing time (around 1 pm).",
+          desc:"Short hike to open peak powder; exposed up top. Returns to the Annupuri base."},
+        {id:"G3", name:"Hirafu Peak", area:"Grand Hirafu", diff:"Expert", range:"Advanced–expert", hike:"20–30 min hike", lat:42.8707, lng:140.6880,
+          access:"Top of King #4, then a 20–30 min hike to the Annupuri summit.", aspect:"Several (ridge + bowls)",
+          terrain:"Named lines: East Ridge (wide ~300 m face), North Face (wind-hammered, hard snow), Back Bowl / Kozan-no-sawa (steep, rocks, gully run-outs), West Ridge (least ridden, long hike out).",
+          ret:"East Ridge → ski right to Hanazono #3 base, or left via Jackson's Cornice. Back Bowl gully → Annupuri base.",
+          hazards:"Whiteouts make navigation hard. Jackson's Cornice is known to break and trigger slides below. Go the wrong way and it can mean an expensive taxi from Goshiki Onsen. Early-afternoon closing time (around 1 pm).",
+          desc:"A 20–30 min hike to the summit for the classic ridge and bowl lines; serious navigation."},
+        {id:"G4", name:"Fujiwara-no-sawa", area:"Grand Hirafu / Hanazono", diff:"Expert", range:"Advanced–expert", hike:"Small hike", lat:42.8760, lng:140.7050,
+          access:"Top of King #4, small hike.", aspect:"E/NE",
+          terrain:"Lower East Ridge and open powder fields.", ret:"Gully to the Hanazono #3 base (past the Gate 5 entry), or traverse left toward Jackson's.",
+          hazards:"Sits in an avalanche path, directly below the East Ridge drop. Catches morning sun and crusts early.",
+          desc:"Open East-Ridge powder off a small hike; sits in an avalanche path. Back to Hanazono #3."},
+        {id:"G5", name:"Hanazono Gate", area:"Hanazono", diff:"Intermediate", range:"Intermediate–advanced", step:true, lat:42.8810, lng:140.7060,
+          access:"Top of Hanazono #3, a short flat walk.", aspect:"NE",
+          terrain:"Mellow eastern face, open powder and well-spaced trees. Sheltered, below treeline — good in poor light.",
+          ret:"Stay skier's right down the gully, passing under the Hanazono #3 chair.",
+          hazards:"Example closing time around 2 pm.",
+          desc:"The recommended first backcountry gate — sheltered, mellow, good in flat light. Returns under Hanazono #3."},
+        {id:"G6", name:"Moiwa Peak", area:"Moiwa", diff:"Expert", range:"Advanced–expert", hike:"Hike", thin:true, lat:42.8600, lng:140.6260,
+          access:"From neighbouring Moiwa resort (separate ticket), with a hike.", aspect:"Multiple",
+          terrain:"Peak lines. Public detail is thin — go by Moiwa's on-mountain signage.", ret:"Moiwa base — defer to Moiwa patrol and signs.",
+          hazards:"Exposed peak — avoid in wind or low visibility.",
+          desc:"Hike-to peak lines off Moiwa (its own ticket). Limited public detail — follow Moiwa signs."},
+        {id:"G7", name:"E-Sawa", area:"Annupuri", diff:"Intermediate", range:"Intermediate", step:true, lat:42.8740, lng:140.6480,
+          access:"Skier's left of Annupuri, near the bottom of Jumbo Pair #3. Inbound, no hike.", aspect:"S/W",
+          terrain:"Natural halfpipe under the chair, open fall lines, and steeper trees on the left. Sheltered, below treeline.",
+          ret:"Every line returns to the bottom of the Annupuri Gondola.",
+          hazards:"The south side bakes in the sun.",
+          desc:"A friendly step-up gate — sheltered halfpipe and open trees, back to the Annupuri Gondola."},
+        {id:"G8", name:"Hachi-Ban", area:"Annupuri", diff:"Advanced", range:"Intermediate–expert", lat:42.8770, lng:140.6520,
+          access:"Down Annupuri Jumbo #4 along the boundary rope on skier's right, or a short traverse from the top of the Annupuri Gondola. No hike.", aspect:"W/SW",
+          terrain:"Tight tree runs into Osawa bowl, little vertical. Sheltered, below treeline — good in poor light.",
+          ret:"Annupuri base, via the bowl.", hazards:"The tight trees are the main hazard — easy to lose a partner, so regroup often.",
+          desc:"Tight, sheltered tree runs into Osawa bowl — feels harder than the grade. Back to Annupuri base."},
+        {id:"G9", name:"Waterfall", area:"Hanazono / Hirafu", diff:"Advanced", range:"Intermediate–advanced", lat:42.8800, lng:140.6950,
+          access:"Top of Hanazono #2 beside Holiday Run; a short walk after exiting left.", aspect:"SE/S",
+          terrain:"Gladed tree runs.", ret:"Drop onto Holiday Run back to the Hirafu Gondola, or a longer skier's-left route past a waterfall to the Hanazono base.",
+          hazards:"Creek and gully crossings; carrying speed across the gully is hard for less-experienced riders; wind slab in strong NW wind; sun-exposed.",
+          desc:"Gladed tree runs onto Holiday Run (Hirafu Gondola) — watch the creek crossings."},
+        {id:"G10", name:"Moiwa Sidecountry", area:"Moiwa", diff:"Expert", range:"Advanced–expert", thin:true, lat:42.8620, lng:140.6300,
+          access:"From Moiwa, no hike.", aspect:"W/SW",
+          terrain:"Sidecountry off Moiwa. Public detail is thin — go by the signage.", ret:"Moiwa base — exact route per the on-mountain signs.",
+          hazards:"Softens in the afternoon sun.",
+          desc:"Sidecountry off Moiwa. Limited public detail — follow Moiwa signs."},
+        {id:"G11", name:"Mizuno-no-Sawa", area:"Niseko Village", diff:"Expert", range:"Advanced–expert", hike:"Short uphill + flat trail", lat:42.8550, lng:140.6700,
+          access:"Niseko Village Gondola → Wonderland Chair, skier's left, a short uphill then a long flat trail to a powder gully.", aspect:"S/SE",
+          terrain:"Left side = mild open field under the gondola; right side = steeper ~300 m ridgeline, much harder.",
+          ret:"Both sides return to the Niseko Village Gondola base.",
+          hazards:"The only fully avalanche-controlled gate — patrol does daily mitigation before opening it, but it is still serious terrain. A big cornice forms on the right in wind; wind-loading and spring sun open cracks on the right. Exposed — avoid in low visibility.",
+          desc:"The only patrol-controlled gate; mild on the left, steep on the right. Returns to the Niseko Village Gondola."}
+      ],
+      // Free, authoritative places to check before going out — the app links out, it does NOT show live status.
+      conditions:[
+        {t:"Niseko Avalanche Information", s:"The official daily avalanche bulletin — check this first", u:"http://niseko.nadare.info/"},
+        {t:"Niseko United — lift &amp; gate status", s:"Live lift status from the resort (gate status is set on-mountain)", u:"https://www.niseko.ne.jp/en/niseko-lift-status/"}
       ]
     }
   };
   var gateLayer=null;
   function clearGatePins(){ if(gateLayer){ map.removeLayer(gateLayer); gateLayer=null; } }
-  function diffClass(d){ return d==="Expert"?"exp":"adv"; }
-  var GATE_SAFE='<b>A reference, not a guide.</b> Gate numbers, names and return directions are approximate and can change — always follow the resort\'s own gate signs and the daily gate status. Gates lead to avalanche terrain with no patrol: carry a transceiver, shovel and probe and know how to use them, never ride alone, and check the local avalanche forecast first.';
+  function diffClass(d){ return d==="Expert"?"exp":(d==="Intermediate"?"int":"adv"); }
+  var GATE_SAFE='<b>'+ic("alert",14)+' Orientation only — not live safety info.</b> This guide can\'t tell you if a gate is open or what today\'s avalanche danger is; only the mountain\'s gate signs, ski patrol and the daily avalanche bulletin can. Backcountry is uncontrolled: check the bulletin, obey the gate signs, carry a beacon, shovel and probe, and never go alone. Entering a closed gate is prohibited and you\'re charged for any out-of-bounds rescue. Gate names, grades and the map pins are approximate.';
   function showGatePins(resort,focusIdx){
     var data=GATES[resort]; if(!data) return;
     clearGatePins();
@@ -819,23 +893,34 @@
     var resort=Object.keys(GATES)[0];   // Niseko for now; more resorts drop in automatically
     var data=GATES[resort];
     elReportTitle.textContent="Backcountry gates";
+    var cond=(data.conditions||[]).map(function(c){
+      return '<a class="glink" href="'+c.u+'" target="_blank" rel="noopener noreferrer">'+
+        '<span class="gli">'+ic("ext",18)+'</span><span class="gltx"><b>'+c.t+'</b><small>'+c.s+'</small></span><span class="glar">›</span></a>';
+    }).join("");
+    var rules=(data.rules||[]).map(function(r){ return '<li>'+r+'</li>'; }).join("");
     elReportBody.innerHTML='<div class="rtitle">'+resort+'</div>'+
       '<div class="rsub">'+data.intro+'</div>'+
       '<button class="gbtn" id="gatesMapBtn">Show all gates on the map</button>'+
       '<div class="rsec">Gates</div><div id="gateList"></div>'+
+      '<div class="rsec">Conditions &amp; gate status</div>'+
+      '<div class="rsub" style="margin:-4px 0 12px">The app can\'t tell you if a gate is open — check these first, every day.</div>'+
+      cond+
+      '<button class="glink" id="gateFc" style="width:100%;cursor:pointer"><span class="gli">'+ic("cloud",18)+'</span><span class="gltx"><b>5-day forecast &amp; snow</b><small>In-app weather for a resort (Open-Meteo)</small></span><span class="glar">›</span></button>'+
+      '<div class="rsec">The Niseko Rules</div><ul class="grules">'+rules+'</ul>'+
       '<div class="gsafe">'+GATE_SAFE+'</div>';
     elReportBody.scrollTop=0; elReport.classList.add("show");
     var rows="";
     data.gates.forEach(function(gt,i){
       rows+='<div class="rrow" data-i="'+i+'">'+
         '<span class="flag">'+ic("gate",16)+'</span>'+
-        '<div class="rn"><div class="t">'+gt.id+' · '+gt.name+'</div><div class="s">'+gt.area+'</div></div>'+
+        '<div class="rn"><div class="t">'+gt.id+' · '+gt.name+(gt.step?' <span class="gchip int" style="font-size:9px;padding:2px 6px">Good first gate</span>':'')+'</div><div class="s">'+gt.area+'</div></div>'+
         '<span class="gchip '+diffClass(gt.diff)+'">'+gt.diff+'</span>'+
         '<span class="gov">›</span></div>';
     });
     var list=$("gateList"); list.innerHTML=rows;
     Array.prototype.forEach.call(list.querySelectorAll(".rrow"),function(el){
       el.onclick=function(){ openGateDetail(resort,+el.getAttribute("data-i")); }; });
+    $("gateFc").onclick=function(){ openForecast(); };
     $("gatesMapBtn").onclick=function(){
       showGatePins(resort,null); closeReport();
       banner("<b>Niseko gates</b><br>All "+data.gates.length+" gates are pinned — yellow tag is the gate number. Tap the locate button to clear them.");
@@ -845,11 +930,19 @@
   function openGateDetail(resort,i){
     var data=GATES[resort], gt=data&&data.gates[i]; if(!gt) return;
     elReportTitle.textContent=gt.id+" · "+gt.name;
+    function fact(k,v,cls){ return v?'<div class="gfact'+(cls?' '+cls:'')+'"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>':''; }
+    var badges=(gt.step?'<span class="gbadge step">Good first gate</span>':'')+(gt.thin?'<span class="gbadge thin">Limited public detail — follow signs</span>':'');
     elReportBody.innerHTML='<button class="gback" id="gBack">‹ All gates</button>'+
       '<div class="rtitle">'+gt.id+' · '+gt.name+'</div>'+
-      '<div class="rsub">'+gt.area+' &middot; <span class="gchip '+diffClass(gt.diff)+'">'+gt.diff+'</span></div>'+
+      '<div class="rsub">'+gt.area+' &middot; <span class="gchip '+diffClass(gt.diff)+'">'+gt.diff+'</span>'+
+        (gt.range&&gt.range!==gt.diff?'<span class="grange"> &middot; sources say '+gt.range.toLowerCase()+'</span>':'')+'</div>'+
+      (badges?'<div>'+badges+'</div>':'')+
       '<div class="gdesc">'+gt.desc+'</div>'+
+      fact("Getting there",gt.access+(gt.hike?' <b style="color:var(--accent)">('+gt.hike+')</b>':''))+
+      fact("Terrain",gt.terrain)+
+      fact("Faces",gt.aspect)+
       '<div class="gret">'+ic("locate",16)+'<span>Return toward <b>'+gt.ret+'</b></span></div>'+
+      fact("Watch for",gt.hazards,"hz")+
       '<button class="gbtn" id="gMap">Show this gate on the map</button>'+
       '<div class="gsafe">'+GATE_SAFE+'</div>';
     elReportBody.scrollTop=0;
