@@ -1,5 +1,5 @@
 /* SkiDay service worker — offline-first app shell + cached map tiles */
-const VERSION = "skiday-v28";
+const VERSION = "skiday-v29";
 const SHELL = VERSION + "-shell";
 const LIB   = VERSION + "-lib";
 // Tiles keep a fixed cache name so an app update doesn't throw away a mountain you saved offline.
@@ -10,6 +10,7 @@ const SHELL_FILES = [
   "./",
   "./index.html",
   "./winter3d.js",
+  "./skistats.js",
   "./manifest.webmanifest",
   "./icon-180.png",
   "./icon-192.png",

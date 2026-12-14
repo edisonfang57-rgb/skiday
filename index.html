@@ -379,6 +379,56 @@
   .cell{box-shadow:var(--spec)}
   .rrow,.daycard,.rstat,.rcard{box-shadow:var(--spec)}
 
+  /* ---- GPS confidence dot on the Max-speed cell (#31) ---- */
+  #maxConf{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:5px;vertical-align:middle;
+    background:var(--dim2);transition:background .3s}
+  #maxConf.strong{background:var(--go)} #maxConf.fair{background:var(--amber)} #maxConf.weak{background:var(--stop)}
+
+  /* ---- pocket (battery saver) screen (#32) ---- */
+  #pocketBtn{top:calc(var(--safe-t) + 46px);left:auto;right:calc(var(--safe-r) + 54px);display:none}
+  #pocketBtn.show{display:inline-flex}
+  #pocket{position:fixed;inset:0;z-index:2000;background:#000;color:#0c1526;display:none;
+    flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    padding:calc(var(--safe-t) + 20px) 20px calc(var(--safe-b) + 20px);text-align:center}
+  #pocket.show{display:flex}
+  #pocket .pv{font-size:92px;line-height:.95;font-weight:700;letter-spacing:-.05em;color:#17324f}
+  #pocket .pv .u{font-size:22px;font-weight:600;margin-left:6px;color:#13263a}
+  #pocket .pr{display:flex;gap:26px;margin-top:22px;color:#13263a}
+  #pocket .pr div{font-size:15px;font-weight:600} #pocket .pr span{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#0f2033;margin-top:3px}
+  #pocket .ph{position:absolute;bottom:calc(var(--safe-b) + 26px);left:0;right:0;font-size:12px;color:#13263a}
+  #pocket .pbat{position:absolute;top:calc(var(--safe-t) + 22px);left:0;right:0;font-size:12px;color:#13263a}
+  /* dim the brightness-heavy pixels: pocket mode is OLED-dark on purpose, screen stays ON so GPS keeps flowing */
+
+  /* ---- settings panel (#45) ---- */
+  .setrow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--stroke);
+    border-radius:15px;padding:14px;margin-bottom:9px}
+  .setrow .st{flex:1;min-width:0} .setrow .st b{font-size:14.5px;font-weight:600;display:block}
+  .setrow .st small{font-size:11.5px;color:var(--dim);display:block;margin-top:2px;line-height:1.4}
+  .tgl{flex:none;width:50px;height:30px;border-radius:999px;background:var(--stroke);border:1px solid var(--stroke-strong);
+    position:relative;padding:0;transition:background .2s var(--ease)}
+  .tgl::after{content:"";position:absolute;top:2px;left:2px;width:24px;height:24px;border-radius:50%;background:#fff;
+    box-shadow:0 2px 5px rgba(0,0,0,.4);transition:transform .2s var(--ease)}
+  .tgl.on{background:var(--go)} .tgl.on::after{transform:translateX(20px)}
+  .segctl{display:inline-flex;gap:2px;padding:3px;border-radius:12px;background:var(--stroke);border:1px solid var(--stroke-strong);flex:none}
+  .segctl button{font-size:13px;font-weight:600;padding:7px 15px;border-radius:9px;background:transparent;color:var(--dim);min-height:0}
+  .segctl button.on{background:var(--glass-strong);color:var(--txt);box-shadow:var(--shadow-sm)}
+
+  /* ---- time breakdown bar (#33) ---- */
+  .tbreak{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:4px 0 10px;background:var(--card);border:1px solid var(--stroke)}
+  .tbreak i{height:100%;min-width:2px;display:block}
+  .tbkey{display:flex;gap:16px;justify-content:center;font-size:11.5px;color:var(--dim);flex-wrap:wrap}
+  .tbkey span{display:flex;align-items:center;gap:6px} .tbkey em{font-style:normal;color:var(--txt);font-weight:600}
+  .tbkey i{width:10px;height:10px;border-radius:3px;display:inline-block}
+  .runrow .rjump{flex:none;width:28px;height:28px;border-radius:50%;background:var(--card);border:1px solid var(--stroke);
+    color:var(--accent);font-size:11px;padding:0;line-height:1;display:flex;align-items:center;justify-content:center}
+  /* ---- recording editor (#37) ---- */
+  .edithint{color:var(--dim);font-size:12px;line-height:1.5;margin:2px 0 12px}
+  .edhandles{position:relative;height:40px;margin:14px 0 6px;background:var(--card);border:1px solid var(--stroke);border-radius:10px;touch-action:none}
+  .edhandle{position:absolute;top:-4px;bottom:-4px;width:16px;border-radius:6px;background:var(--accent);
+    box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:ew-resize}
+  .edmask{position:absolute;top:0;bottom:0;background:rgba(7,11,20,.72)}
+  .edfill{position:absolute;top:0;bottom:0;background:linear-gradient(180deg,rgba(74,168,255,.3),rgba(74,168,255,.12))}
+
   @media (prefers-reduced-motion:reduce){*{animation-duration:.001ms!important;transition-duration:.05ms!important}}
 </style>
 </head>
@@ -394,6 +444,7 @@
   <button id="menuBtn" class="chip" data-enter style="animation-delay:.05s" aria-label="Open menu"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu</button>
   <button id="btn3d" class="chip" data-enter style="animation-delay:.08s" title="3D terrain" aria-label="3D terrain view" aria-pressed="false">3D</button>
   <button id="btnSave3d" class="chip" title="Save this mountain for offline" aria-label="Save this mountain's 3D map for offline">Save</button>
+  <button id="pocketBtn" class="chip" title="Pocket screen (saves battery)" aria-label="Dim the screen for your pocket — keeps recording">◐ Pocket</button>
 
   <div id="sbBackdrop"></div>
   <nav id="sidebar" aria-label="Menu">
@@ -404,7 +455,15 @@
     <button id="daysBtn" class="sbrow"><span class="sbic"></span><span class="sbtx"><b>Your days</b><small>Saved runs &amp; records</small></span><span class="gov">›</span></button>
     <button id="wrapBtn" class="sbrow"><span class="sbic"></span><span class="sbtx"><b>SkiDay Wrapped</b><small>Your season recap</small></span><span class="gov">›</span></button>
     <button id="demoBtn" class="sbrow"><span class="sbic"></span><span class="sbtx"><b>Niseko demo</b><small>See a simulated day</small></span><span class="gov">›</span></button>
+    <button id="settingsBtn" class="sbrow"><span class="sbic"></span><span class="sbtx"><b>Settings</b><small>Units, battery saver, your data</small></span><span class="gov">›</span></button>
   </nav>
+
+  <div id="pocket" aria-hidden="true">
+    <div class="pbat" id="pocketBat"></div>
+    <div class="pv mono"><span id="pSpd">0</span><span class="u" id="pUnit">km/h</span></div>
+    <div class="pr"><div><b class="mono" id="pVert">0 m</b><span>Vertical</span></div><div><b class="mono" id="pTime">0 min</b><span>On snow</span></div></div>
+    <div class="ph">Screen dimmed to save battery — still recording. Tap anywhere to wake.</div>
+  </div>
 
   <div id="hero" data-enter>
     <div id="spd" class="mono">0<span class="u">km/h</span></div>
@@ -421,7 +480,7 @@
   </div>
 
   <div id="stats" data-enter style="animation-delay:.1s">
-    <div class="cell"><div class="v mono" id="vMax">0</div><div class="l" id="lMax">Max km/h</div></div>
+    <div class="cell"><div class="v mono" id="vMax">0</div><div class="l" id="lMax">Max km/h <span id="maxConf" title=""></span></div></div>
     <div class="cell"><div class="v mono" id="vAlt">—</div><div class="l">Altitude</div></div>
     <div class="cell"><div class="v mono" id="vVert">0<small> m</small></div><div class="l">Vertical ↓</div></div>
     <div class="cell"><div class="v mono" id="vDist">0<small> km</small></div><div class="l">Distance</div></div>
@@ -444,6 +503,7 @@
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="winter3d.js"></script>
+<script src="skistats.js"></script>
 <script>
 (function(){
   "use strict";
@@ -456,6 +516,22 @@
   var dispPos=null, anchor=null, speedEMA=0, prevSmoothAlt=null, haveFirstFix=false;
   var useMiles=false, ACC_GOOD=25;
   var demoRunning=false, demoTimer=null;
+
+  // ---------- settings (#45): persisted user prefs ----------
+  // One small store so units, battery saver and drive-detect survive a reload and an offline relaunch.
+  // NATIVE PORT: back this with UserDefaults; keys map 1:1.
+  var SKEY="skiday.settings";
+  var settings={ units:"km", battery:false, drive:true, pocketDim:0.02 };
+  function loadSettings(){ try{ var s=JSON.parse(localStorage.getItem(SKEY)||"null"); if(s&&typeof s==="object"){ for(var k in settings){ if(s[k]!=null) settings[k]=s[k]; } } }catch(e){} useMiles=(settings.units==="mi"); }
+  function saveSettings(){ try{ localStorage.setItem(SKEY,JSON.stringify(settings)); }catch(e){} }
+  loadSettings();
+
+  // ---------- trusted speed filter (#31) + drive-away watch (#38) ----------
+  // Pure maths lives in skistats.js so the Swift port and the tests share one implementation.
+  var SS=(typeof window!=="undefined"&&window.SkiStats)?window.SkiStats:null;
+  var speedFilter=null, driveWatch=null, driveTripped=false;
+  var pocketOn=false;                                   // #32 pocket screen
+  var lastConf="";                                      // cache so we only touch the DOM on change
 
   var $=function(id){return document.getElementById(id);};
   // ---------- clean line-icon set (no emoji in the UI chrome) ----------
@@ -542,6 +618,24 @@
     elAlt.innerHTML=(curAlt==null)?"—":Math.round(curAlt)+'<small> m</small>';
     elVert.innerHTML=Math.round(vertDrop)+'<small> m</small>';
     elDist.innerHTML=fmtDist(totalDist)+'<small> '+distUnit()+'</small>';
+    if(pocketOn){ $("pSpd").textContent=fmtSpeed(curMs); $("pUnit").textContent=speedUnit();
+      $("pVert").textContent=Math.round(vertDrop)+" m"; $("pTime").textContent=pocketClock(); }
+  }
+  // #32 pocket screen: a near-black full-screen dim so the phone can ride in a pocket on a cold
+  // day without roasting the battery or pocket-tapping the UI — the PAGE stays foregrounded so iOS
+  // keeps the GPS watch alive (a locked screen is what silently gaps a day). Tap anywhere to wake.
+  function pocketClock(){ var ms=(tracking&&samples.length)?(Date.now()-samples[0][3]):0; if(ms<0)ms=0; var m=Math.floor(ms/60000),h=Math.floor(m/60); m=m%60; return h>0?(h+":"+(m<10?"0":"")+m):(m+" min"); }
+  function setPocket(on){
+    pocketOn=on;
+    var el=$("pocket"); if(!el) return;
+    el.classList.toggle("show",on); el.setAttribute("aria-hidden",on?"false":"true");
+    if(on){ render(speedEMA<0.55?0:speedEMA); }
+  }
+  // #31 confidence dot next to Max: tells you at a glance whether the top speed is trustworthy GPS
+  // or a weak-signal guess, instead of showing a confident number built on noise.
+  function setConfDot(label){
+    var d=$("maxConf"); if(!d) return;
+    d.className=""; if(label){ d.classList.add(label); d.title="GPS signal: "+label; } else d.title="";
   }
   function heroPop(){ elHero.classList.remove("hit"); void elHero.offsetWidth; elHero.classList.add("hit"); }
 
@@ -596,7 +690,25 @@
 
     if(tracking){
       var good=acc<ACC_GOOD && !gap && !frozen;           // drift never feeds max-speed/distance/vert
-      if(good && shown>maxSpeed){ maxSpeed=shown; heroPop(); }
+
+      // #31 trusted max: a single GPS spike shouldn't crown a bogus top speed. The filter rejects
+      // low-accuracy fixes, caps impossible acceleration, and only promotes a max it has seen HELD
+      // for a couple of seconds. We still keep the old `shown>maxSpeed` path as a floor when the
+      // module isn't loaded (offline shell without skistats.js somehow), so numbers never regress.
+      if(speedFilter){
+        var fr=speedFilter.update(frozen?0:ms, acc, p.timestamp);
+        if(fr.max>maxSpeed){ maxSpeed=fr.max; }
+        if(fr.isNewMax) heroPop();
+        var cf=SS.confidenceLabel(fr.confidence);        // 0..1 -> strong/fair/weak
+        if(cf!==lastConf){ lastConf=cf; setConfDot(cf); }
+      } else if(good && shown>maxSpeed){ maxSpeed=shown; heroPop(); }
+
+      // #38 you've driven off the hill: stop padding the day with car speed. Trips on sustained
+      // ~47 km/h or 2.5km from where you started, then asks once whether to end the day.
+      if(driveWatch && !driveTripped){
+        if(driveWatch.update(frozen?0:ms, p.timestamp, here[0], here[1])){ driveTripped=true; onDriveAway(); }
+      }
+
       if(lastFix && good){ var step=haversine([lastFix.lat,lastFix.lng],here); if(step>Math.max(5,acc*0.5)) totalDist+=step; }
       if(good && c.altitude!=null && !isNaN(c.altitude)){
         if(prevSmoothAlt==null) prevSmoothAlt=c.altitude;
@@ -624,8 +736,34 @@
     if(demoRunning) return; if(!bannerSticky) hideBanner();
     if(!("geolocation" in navigator)){ banner("<b>This browser can't do GPS.</b> Open SkiDay in Safari on your iPhone."); return; }
     if(watchId!=null) navigator.geolocation.clearWatch(watchId);
-    watchId=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:1000,timeout:15000});
+    // #37 battery saver trades a little GPS freshness for runtime: a longer maximumAge lets iOS
+    // serve a cached fix instead of waking the chip every second. High accuracy stays ON — we just
+    // accept slightly staler fixes. A full day of recording is worth more than sub-second latency.
+    var opts = settings.battery
+      ? {enableHighAccuracy:true,maximumAge:4000,timeout:20000}
+      : {enableHighAccuracy:true,maximumAge:1000,timeout:15000};
+    watchId=navigator.geolocation.watchPosition(onPos,onErr,opts);
     elGps.classList.remove("lost"); elGpsTxt.textContent="Locating…";
+  }
+  // Re-arm the live GPS watch with current options (called when battery saver flips, or at start).
+  function applyBatterySaver(){ if(!demoRunning && watchId!=null) startGeo(); }
+
+  // #38 drove off the hill: offer to end the day instead of silently logging motorway speed.
+  function onDriveAway(){
+    if(!tracking) return;
+    banner("<b>Looks like you've left the slopes.</b> Want to end and save your day?",[
+      {label:"End day",fn:function(){ setTracking(false); finishSession({}); }},
+      {label:"Keep recording",ghost:true,fn:function(){ /* stay on; watch won't re-trip this day */ }}
+    ],true);
+  }
+
+  // #48 ask the browser to make our storage persistent, so iOS won't evict a saved day under
+  // storage pressure. Best-effort and silent — a decline changes nothing, data still lives locally.
+  function requestPersistent(){
+    try{ if(navigator.storage && navigator.storage.persist && !localStorage.getItem("skiday.persistAsked")){
+      localStorage.setItem("skiday.persistAsked","1");
+      navigator.storage.persisted().then(function(already){ if(!already) navigator.storage.persist(); });
+    } }catch(e){}
   }
 
   // ---------- lifts & runs overlay ----------
@@ -901,10 +1039,17 @@
     if(on){
       maxSpeed=0; totalDist=0; vertDrop=0; prevSmoothAlt=null; speedEMA=0; samples=[]; pts=[]; lastAuto=0;
       resetMotion(); mAirCur=0; startMotion();
+      // #31/#38: fresh filter + drive watch per day. The watch centres on the first fix; if we have
+      // one already, use it, otherwise it re-centres on its first update.
+      speedFilter=SS?SS.createSpeedFilter():null;
+      driveWatch=(SS&&settings.drive)?SS.createDriveWatch(lastFix?lastFix.lat:null,lastFix?lastFix.lng:null):null;
+      driveTripped=false; lastConf=""; setConfDot("");
+      applyBatterySaver();                                // #45: honour saved battery-saver pref
       trackLine.setLatLngs([]).addTo(map); trackGlow.setLatLngs([]).addTo(map);
       elGo.textContent="Stop"; elGo.classList.add("stop"); elSub.textContent="Recording… ski!"; elHeroSub.classList.add("rec");
       keepAwake(true);
-    } else { elGo.textContent="Start"; elGo.classList.remove("stop"); elHeroSub.classList.remove("rec"); keepAwake(false); clearActive(); stopMotion(); }
+    } else { elGo.textContent="Start"; elGo.classList.remove("stop"); elHeroSub.classList.remove("rec"); keepAwake(false); clearActive(); stopMotion();
+      if(pocketOn) setPocket(false); setConfDot(""); }
   }
   elGo.onclick=function(){ if(demoRunning){ stopDemo(); return; } if(tracking){ setTracking(false); finishSession({}); } else setTracking(true); };
   elRecenter.onclick=function(){ follow=true; elRecenter.classList.add("on"); elRecenter.setAttribute("aria-pressed","true");
@@ -914,6 +1059,40 @@
   elPistes.onclick=togglePistes;
   elTopo.onclick=toggleTopo;
   elHeat.onclick=toggleHeat;
+
+  // #32 pocket screen wiring: button opens it; a tap/key anywhere on the dim screen wakes it.
+  var elPocketBtn=$("pocketBtn"), elPocket=$("pocket");
+  if(elPocketBtn) elPocketBtn.onclick=function(){ setPocket(true); };
+  if(elPocket){ elPocket.addEventListener("click",function(){ setPocket(false); });
+    elPocket.addEventListener("touchstart",function(e){ e.preventDefault(); setPocket(false); },{passive:false}); }
+  document.addEventListener("keydown",function(e){ if(pocketOn && (e.key==="Escape"||e.key===" ")) setPocket(false); });
+
+  // #45 settings panel: a tiny sheet reusing the banner slot. Units, battery saver, drive-detect.
+  function openSettings(){
+    closeSidebar&&closeSidebar();
+    var on=function(b){ return b?"on":""; };
+    var html='<b>Settings</b>'+
+      '<div class="setrow"><span class="st"><b>Units</b></span><span class="segctl">'+
+        '<button data-set="km" class="'+(useMiles?"":"on")+'">km/h</button>'+
+        '<button data-set="mi" class="'+(useMiles?"on":"")+'">mph</button></span></div>'+
+      '<div class="setrow"><span class="st"><b>Battery saver</b><small>Longer GPS interval so a full day keeps recording</small></span>'+
+        '<button class="tgl '+on(settings.battery)+'" data-tgl="battery" aria-pressed="'+(settings.battery?"true":"false")+'"></button></div>'+
+      '<div class="setrow"><span class="st"><b>End-of-day detect</b><small>Offer to stop when you drive off the hill</small></span>'+
+        '<button class="tgl '+on(settings.drive)+'" data-tgl="drive" aria-pressed="'+(settings.drive?"true":"false")+'"></button></div>';
+    banner(html,[{label:"Done",ghost:true}],true);
+    var root=elBanner;
+    root.querySelectorAll("[data-set]").forEach(function(b){ b.onclick=function(){
+      settings.units=b.getAttribute("data-set"); useMiles=(settings.units==="mi"); saveSettings();
+      root.querySelectorAll("[data-set]").forEach(function(x){ x.classList.toggle("on",x===b); });
+      render(speedEMA<0.55?0:speedEMA); }; });
+    root.querySelectorAll("[data-tgl]").forEach(function(b){ b.onclick=function(){
+      var k=b.getAttribute("data-tgl"); settings[k]=!settings[k]; saveSettings();
+      b.classList.toggle("on",settings[k]); b.setAttribute("aria-pressed",settings[k]?"true":"false");
+      if(k==="battery") applyBatterySaver();
+      if(k==="drive" && !settings.drive) driveWatch=null;
+      if(k==="drive" && settings.drive && tracking && SS && !driveWatch){ driveWatch=SS.createDriveWatch(lastFix?lastFix.lat:null,lastFix?lastFix.lng:null); driveTripped=false; } }; });
+  }
+  var elSettingsBtn=$("settingsBtn"); if(elSettingsBtn) elSettingsBtn.onclick=openSettings;
 
   // ---------- 3D terrain view (all FREE, no API key): MapLibre GL + AWS Terrarium elevation
   // DEM for real relief + Esri World Imagery + the OpenSnowMap pistes draped on top. It's an
@@ -1071,8 +1250,15 @@
   function checkRecover(){
     var raw; try{ raw=JSON.parse(localStorage.getItem(AKEY)||"null"); }catch(e){ raw=null; }
     if(!raw || !raw.samples || raw.samples.length<6 || (raw.totalDist||0)<60){ clearActive(); return false; }
-    banner("<b>Unfinished day found.</b> SkiDay saved a run in progress from "+fmtDate(raw.startTs)+
-      " ("+Math.round(raw.vertDrop||0)+" m vertical). Recover it?",
+    // #50 crash recovery: if the tab died, the battery went flat, or iOS killed the page mid-day,
+    // the autosave is still here. Make the offer concrete and reassuring — say what's in it and how
+    // long ago, so it's obviously THEIR day and worth one tap to get back, not a scary prompt.
+    var ago="";
+    if(raw.savedAt){ var mins=Math.round((Date.now()-raw.savedAt)/60000);
+      ago = mins<1?"moments ago" : mins<60?(mins+" min ago") : (Math.round(mins/60)+"h ago"); }
+    var dist=fmtDist(raw.totalDist||0)+" "+distUnit();
+    banner("<b>Your last day is safe.</b> SkiDay saved it"+(ago?" "+ago:"")+" when it stopped unexpectedly — "+
+      Math.round(raw.vertDrop||0)+" m vertical, "+dist+" from "+fmtDate(raw.startTs)+". Pick up where you left off?",
       [{label:"Recover day",fn:function(){ recoverActive(raw); }},{label:"Discard",ghost:true,fn:clearActive}], true);
     return true;
   }
@@ -1507,6 +1693,31 @@
     lb.onclick=function(){ lb.remove(); }; document.body.appendChild(lb); }
   function saveNote(sid,text){ try{ var all=loadSessions(); for(var i=0;i<all.length;i++){ if(all[i].id===sid){ all[i].note=text; break; } } saveSessions(all); }catch(e){} }
 
+  // #33 where the day actually went: ski vs lift vs rest, as a proportional bar + readable times.
+  // Uses the shared SkiStats.timeBreakdown over the same segmentation the replay uses, so the two
+  // views always agree. Falls back to summing segments directly if the module isn't present.
+  function timeBreakdownHTML(s){
+    if(!s.track || s.track.length<3) return "";
+    var segs=segmentDay(s.track), tb;
+    if(SS && SS.timeBreakdown) tb=SS.timeBreakdown(segs);
+    else { tb={ski:0,lift:0,rest:0,total:0}; segs.forEach(function(g){ var d=Math.max(0,(g.durMs||0)); tb[g.type]=(tb[g.type]||0)+d; tb.total+=d; }); }
+    if(!tb.total) return "";
+    function pct(v){ return Math.round(v/tb.total*100); }
+    var parts=[["ski","On snow",tb.ski],["lift","On lifts",tb.lift],["rest","Resting",tb.rest]];
+    var bar='<div class="tbreak">';
+    parts.forEach(function(p){ if(p[2]>0) bar+='<i style="flex:'+Math.max(1,Math.round(p[2]))+';background:'+RVCOL[p[0]]+'" title="'+p[1]+' '+pct(p[2])+'%"></i>'; });
+    bar+='</div>';
+    var keys='<div class="tbkey">';
+    parts.forEach(function(p){ keys+='<span><i style="background:'+RVCOL[p[0]]+'"></i>'+p[1]+' <em>'+fmtDur(p[2])+'</em> · '+pct(p[2])+'%</span>'; });
+    keys+='</div>';
+    return '<div class="rsec">Time breakdown</div><div class="rcard">'+bar+keys+'</div>';
+  }
+  // #33 open the run replay and seek straight to a given run number (1-based ski segment).
+  function openReplayAtRun(s,runNo){
+    openReplay(s);
+    var target=null; for(var i=0;i<rvSegs.length;i++){ if(rvSegs[i].type==="ski" && rvSegs[i].run===runNo){ target=rvSegs[i]; break; } }
+    if(target){ rvPos=rvTrack[target.i0][3]||0; rvPlace(); rvUpdateSeg(); }
+  }
   function reportHTML(s,pb){
     var h=(pb&&pb.length?'<div class="pbbadge">'+ic("trophy",16)+' New personal best — '+pb.join(", ")+'</div>':'')+
       '<div class="rtitle">'+(s.tag?s.tag+' · ':'')+fmtDate(s.startTs)+'</div>'+
@@ -1515,6 +1726,7 @@
         rstat(s.vertical,"m","Vertical ↓",.02)+rstat(s.runCount,"","Runs",.06)+rstat(fmtSpeed(s.maxSpeed),speedUnit(),"Max speed",.1)+
         rstat(fmtDist(s.totalDist),distUnit(),"Distance",.14)+rstat(fmtSpeed(s.avgSpeed),speedUnit(),"Avg speed",.18)+rstat(fmtDur(s.movingMs),"","On snow",.22)+
       '</div>';
+    h+=timeBreakdownHTML(s);
     if(s.motion){ var mo=s.motion;
       h+='<div class="rsec">Motion <span class="expbadge">experimental</span></div><div class="rgrid">'+
         rstat(mo.turns,"","Turns",.02)+rstat((mo.maxG||0).toFixed(1),"G","Peak force",.05)+
@@ -1534,6 +1746,7 @@
           '<div class="rinfo"><div class="big">'+r.vert+' m vertical</div>'+
           '<div class="sm">'+fmtDist(r.dist)+' '+distUnit()+' · '+fmtDur(r.durationMs)+' · tap for detail</div></div>'+
           '<div class="m"><b class="mono">'+fmtSpeed(r.maxSpeed)+'</b> '+speedUnit()+'<br>max</div>'+
+          (s.track&&s.track.length>=3?'<button class="rjump" data-run="'+(i+1)+'" title="Watch this run" aria-label="Watch run '+(i+1)+'">'+ic("play",13)+'</button>':'')+
           '<button class="runx" data-i="'+i+'" title="Remove run">✕</button>'+
           '<div class="rdet"><span><b class="mono">'+fmtSpeed(avg)+'</b> '+speedUnit()+' avg</span>'+
             '<span><b class="mono">'+pitch+'°</b> avg pitch</span>'+
@@ -1715,6 +1928,8 @@
     var sh=$("rShare"); if(sh) sh.onclick=function(){ shareDay(s); };
     var rl=$("rRelive"); if(rl) rl.onclick=function(){ openReplay(s); };
     Array.prototype.forEach.call(elReportBody.querySelectorAll(".runx"),function(b){ armIcon(b,function(){ deleteRun(s.id,+b.getAttribute("data-i")); }); });
+    // #33 jump straight into the replay at this run (don't also toggle the row open)
+    Array.prototype.forEach.call(elReportBody.querySelectorAll(".rjump"),function(b){ b.onclick=function(ev){ ev.stopPropagation(); openReplayAtRun(s,+b.getAttribute("data-run")); }; });
     Array.prototype.forEach.call(elReportBody.querySelectorAll(".runrow"),function(row){ row.addEventListener("click",function(){ row.classList.toggle("open"); }); });
     // journal: note + photos
     var note=$("jNote"); if(note) note.addEventListener("change",function(){ saveNote(s.id,note.value); s.note=note.value; });
@@ -1909,6 +2124,7 @@
       [{label:"Got it",ghost:true},{label:"Try Niseko demo",fn:startDemo}], true);
   }
   startGeo(); render(0);
+  requestPersistent();            // #48 keep saved days from being evicted under storage pressure
   setTimeout(maybeA2HS, 14000);   // after the welcome banner has had its moment
 })();
 </script>
