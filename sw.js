@@ -1,5 +1,5 @@
 /* SkiDay service worker — offline-first app shell + cached map tiles */
-const VERSION = "skiday-v26";
+const VERSION = "skiday-v27";
 const SHELL = VERSION + "-shell";
 const LIB   = VERSION + "-lib";
 const TILES = VERSION + "-tiles";
@@ -19,6 +19,7 @@ const SHELL_FILES = [
 const LIB_FILES = [
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  // MapLibre (3D view) is cached on first use, not preloaded — it's an optional mode.
 ];
 
 self.addEventListener("install", (e) => {
@@ -43,10 +44,13 @@ self.addEventListener("activate", (e) => {
 });
 
 function isTile(url) {
-  return /tile\.openstreetmap\.org/.test(url) || /\.tile\./.test(url) || /opensnowmap\.org/.test(url);
+  return /tile\.openstreetmap\.org/.test(url) || /\.tile\./.test(url) || /opensnowmap\.org/.test(url)
+      || /elevation-tiles-prod\//.test(url)        // AWS Terrarium DEM (3D terrain)
+      || /server\.arcgisonline\.com/.test(url);    // Esri World Imagery (3D satellite)
 }
 function isLib(url) {
-  return url.indexOf("unpkg.com/leaflet") !== -1 || url.indexOf("cdn.jsdelivr.net") !== -1
+  return url.indexOf("unpkg.com/leaflet") !== -1 || url.indexOf("unpkg.com/maplibre-gl") !== -1
+      || url.indexOf("cdn.jsdelivr.net") !== -1
       || url.indexOf("fonts.googleapis.com") !== -1 || url.indexOf("fonts.gstatic.com") !== -1;
 }
 

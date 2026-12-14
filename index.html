@@ -43,6 +43,11 @@
   .mono{font-family:"Geist Mono","Geist",ui-monospace,monospace;font-variant-numeric:tabular-nums}
   #map{position:fixed;inset:0;background:#0c1526;z-index:0;opacity:0;transition:opacity .9s var(--ease)}
   #map.ready{opacity:1}
+  #map3d{position:fixed;inset:0;background:#0c1526;z-index:1;display:none}
+  #map3d.show{display:block}
+  #map3d .maplibregl-ctrl-attrib{font-size:9px}
+  #btn3d{left:auto;right:calc(var(--safe-r) + 14px);top:calc(var(--safe-t) + 46px);min-width:34px;justify-content:center}
+  #btn3d.on{background:var(--accent);border-color:transparent;color:#fff;box-shadow:0 8px 20px rgba(74,168,255,.4)}
   .leaflet-control-attribution{font-size:9px;opacity:.55;background:rgba(7,11,20,.5)!important}
   .leaflet-control-zoom{border:0!important;box-shadow:var(--shadow-sm)!important;margin-bottom:96px!important;margin-right:10px!important}
   .leaflet-control-zoom a{background:var(--panel-solid)!important;color:var(--txt)!important;border:1px solid var(--stroke)!important;
@@ -377,6 +382,7 @@
 </head>
 <body>
   <div id="map"></div>
+  <div id="map3d"></div>
 
   <div id="top">
     <div id="brand"><span class="logo"></span>SkiDay <small>live</small></div>
@@ -384,6 +390,7 @@
   </div>
 
   <button id="menuBtn" class="chip" data-enter style="animation-delay:.05s" aria-label="Open menu"><svg class="ic" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg> Menu</button>
+  <button id="btn3d" class="chip" data-enter style="animation-delay:.08s" title="3D terrain" aria-label="3D terrain view" aria-pressed="false">3D</button>
 
   <div id="sbBackdrop"></div>
   <nav id="sidebar" aria-label="Menu">
@@ -598,6 +605,7 @@
     }
 
     lastFix={lat:here[0],lng:here[1],t:p.timestamp,alt:c.altitude};
+    if(is3D&&you3d){ try{ you3d.setLngLat([here[1],here[0]]); if(follow&&map3d) map3d.easeTo({center:[here[1],here[0]],duration:600}); }catch(e){} }
     render(shown);
   }
 
@@ -902,6 +910,69 @@
   elPistes.onclick=togglePistes;
   elTopo.onclick=toggleTopo;
   elHeat.onclick=toggleHeat;
+
+  // ---------- 3D terrain view (all FREE, no API key): MapLibre GL + AWS Terrarium elevation
+  // DEM for real relief + Esri World Imagery for the satellite/tree look + the OpenSnowMap pistes
+  // draped on top. It's an optional mode — the fast flat 2D Leaflet map stays the default. Loaded
+  // lazily so it costs nothing until tapped; everything is wrapped so a GL/offline failure just
+  // falls back to 2D. Honest limit: the "trees" are satellite imagery over 3D terrain, not the
+  // individual 3D tree models SnowBear gets from paid Mapbox — free tiles can't do those. ----------
+  var is3D=false, map3d=null, map3dReady=false, mlLoading=false, you3d=null;
+  function hasWebGL(){ try{ var c=document.createElement("canvas"); return !!(window.WebGLRenderingContext && (c.getContext("webgl")||c.getContext("experimental-webgl"))); }catch(e){ return false; } }
+  function b3dReset(msg){ is3D=false; var b=$("btn3d"); if(b){ b.classList.remove("on"); b.textContent="3D"; b.setAttribute("aria-pressed","false"); } if(msg) banner(msg); }
+  function load3DLib(cb){
+    if(window.maplibregl){ cb(true); return; }
+    if(mlLoading){ var iv=setInterval(function(){ if(window.maplibregl){ clearInterval(iv); cb(true); } },120);
+      setTimeout(function(){ clearInterval(iv); if(!window.maplibregl) cb(false); },12000); return; }
+    mlLoading=true;
+    var l=document.createElement("link"); l.rel="stylesheet"; l.href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"; document.head.appendChild(l);
+    var sc=document.createElement("script"); sc.src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js";
+    sc.onload=function(){ cb(!!window.maplibregl); }; sc.onerror=function(){ cb(false); }; document.head.appendChild(sc);
+  }
+  function center3D(){ var c=map.getCenter(); return { lng:c.lng, lat:c.lat, zoom:Math.max(12,Math.min(16,map.getZoom())) }; }
+  function style3D(){ return { version:8, sources:{
+      sat:{ type:"raster", tiles:["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], tileSize:256, maxzoom:19, attribution:"Imagery © Esri, Maxar, Earthstar Geographics" },
+      pistes:{ type:"raster", tiles:["https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png"], tileSize:256, maxzoom:18, attribution:"pistes © OpenSnowMap.org" },
+      dem:{ type:"raster-dem", tiles:["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"], tileSize:256, maxzoom:15, encoding:"terrarium", attribution:"Elevation © AWS Terrain Tiles" }
+    }, layers:[
+      { id:"sat", type:"raster", source:"sat" },
+      { id:"pistes", type:"raster", source:"pistes", paint:{ "raster-opacity":0.92 } }
+    ], terrain:{ source:"dem", exaggeration:1.45 } };
+  }
+  function init3D(cb){
+    if(map3dReady){ cb(true); return; }
+    var c=center3D();
+    try{
+      map3d=new maplibregl.Map({ container:"map3d", style:style3D(), center:[c.lng,c.lat], zoom:c.zoom,
+        pitch:68, bearing:0, maxPitch:80, attributionControl:true });
+      map3d.on("error",function(){});                       // tile hiccups must not throw
+      try{ map3d.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"bottom-left"); }catch(e){}
+      map3d.on("load",function(){ map3dReady=true;
+        try{ you3d=new maplibregl.Marker({color:"#4aa8ff"}).setLngLat(lastFix?[lastFix.lng,lastFix.lat]:[c.lng,c.lat]).addTo(map3d); }catch(e){}
+        cb(true); });
+      setTimeout(function(){ if(!map3dReady){ map3dReady=true; cb(true); } },4500);  // don't hang on slow tiles
+    }catch(e){ cb(false); }
+  }
+  function set3D(on){
+    if(on){
+      if(!hasWebGL()){ b3dReset("3D needs a newer device — staying in 2D."); return; }
+      load3DLib(function(ok){ if(!ok){ b3dReset("Couldn't load the 3D map (no connection?). Staying in 2D."); return; }
+        init3D(function(ready){ if(!ready){ b3dReset("3D map isn't available on this device. Staying in 2D."); return; }
+          is3D=true; var c=center3D();
+          try{ map3d.jumpTo({center:[c.lng,c.lat],zoom:c.zoom,pitch:68}); }catch(e){}
+          $("map3d").classList.add("show"); try{ map3d.resize(); }catch(e){}
+          var b=$("btn3d"); if(b){ b.classList.add("on"); b.textContent="2D"; b.setAttribute("aria-pressed","true"); }
+          if(you3d&&lastFix){ try{ you3d.setLngLat([lastFix.lng,lastFix.lat]); }catch(e){} }
+          banner("<b>3D terrain</b><br>Satellite + real elevation with the runs draped on top. Drag to orbit, two fingers to tilt. Tap <b>2D</b> for the fast flat map.");
+          if(bTimer) clearTimeout(bTimer); bTimer=setTimeout(hideBanner,5200);
+        });
+      });
+    } else {
+      is3D=false; $("map3d").classList.remove("show");
+      var b=$("btn3d"); if(b){ b.classList.remove("on"); b.textContent="3D"; b.setAttribute("aria-pressed","false"); }
+    }
+  }
+  $("btn3d").onclick=function(){ set3D(!is3D); };
   elSpd.parentElement.addEventListener("click",function(){ useMiles=!useMiles; render(speedEMA); });
   // ---- slide-out menu ----
   var elSidebar=$("sidebar"), elSbBackdrop=$("sbBackdrop");
