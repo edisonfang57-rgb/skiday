@@ -310,6 +310,34 @@
   .segb.on{background:var(--glass-strong);color:var(--txt);box-shadow:var(--shadow-sm)}
   .replaybtn{margin-top:12px;font-size:13px;padding:9px 18px;border-radius:11px;background:var(--card);
     border:1px solid var(--stroke);color:var(--txt);font-weight:600}
+  /* ---- relive / run replay ---- */
+  .rvmap{width:100%;height:220px;display:block;background:var(--card);border:1px solid var(--stroke);
+    border-radius:16px;margin:6px 0 2px}
+  .rvtl{position:relative;display:flex;height:22px;border-radius:8px;overflow:visible;margin:12px 0 6px;
+    cursor:pointer;background:var(--card);border:1px solid var(--stroke);touch-action:none}
+  .rvtl .blk{height:100%;min-width:2px}
+  .rvtl .blk:first-child{border-radius:7px 0 0 7px} .rvtl .blk:last-child{border-radius:0 7px 7px 0}
+  .rvtl .head{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff;border-radius:2px;
+    box-shadow:0 0 7px rgba(255,255,255,.85);pointer-events:none;transform:translateX(-1px)}
+  .rvleg{display:flex;gap:16px;justify-content:center;font-size:11px;color:var(--dim);margin:2px 0 4px}
+  .rvleg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .rvctl{display:flex;align-items:center;gap:10px;margin:12px 0}
+  .rvplay{flex:none;width:52px;height:52px;border-radius:50%;border:0;color:#fff;
+    background:linear-gradient(135deg,#4aa8ff,#7c5cff);box-shadow:0 8px 20px rgba(74,120,255,.35);
+    display:flex;align-items:center;justify-content:center}
+  .rvplay:active{transform:scale(.94)}
+  .rvchip{padding:10px 14px;border-radius:12px;background:var(--card);border:1px solid var(--stroke);
+    color:var(--txt);font-weight:700;font-size:13px}
+  .rvchip.on{background:var(--glass-strong);border-color:var(--stroke-strong);color:var(--accent)}
+  .rvtime{margin-left:auto;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .rvseg{background:var(--card);border:1px solid var(--stroke);border-radius:16px;padding:15px;margin-top:2px}
+  .rvseg .lab{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:700}
+  .rvseg .lab .dot{width:11px;height:11px;border-radius:50%;flex:none}
+  .rvseg .grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .rvseg .grid:first-of-type{margin-top:13px}
+  .rvseg .grid .v{font-size:18px;font-weight:600;letter-spacing:-.02em}
+  .rvseg .grid .v small{font-size:11px;color:var(--dim);font-weight:500}
+  .rvseg .grid .l{font-size:9.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.05em;margin-top:3px;font-weight:600}
   .pbbadge{margin:2px 0 14px;padding:12px 15px;border-radius:14px;font-weight:700;font-size:14.5px;color:#06203f;
     background:linear-gradient(180deg,#ffd572,#ffb53d);box-shadow:0 8px 20px rgba(255,181,61,.3),inset 0 1px 0 rgba(255,255,255,.4)}
   .runrow .n{width:27px;height:27px;border-radius:50%;background:linear-gradient(145deg,var(--accent),var(--violet));
@@ -1194,6 +1222,130 @@
     })(performance.now());
   }
 
+  // ========== RELIVE THE DAY: full replay — ski/lift/rest timeline, play/pause to 32x ==========
+  // Split the saved track into ski / lift / rest segments, then animate a dot down the whole day
+  // with a scrubbable timeline. All from the on-device track — no map tiles needed, works offline.
+  var RVCOL={ski:"#4aa8ff",lift:"#9b7cff",rest:"#6b7686"};
+  // classify each track point: stopped = rest, climbing = lift, descending = ski (flat carries state)
+  function segmentDay(track){
+    var n=track.length; if(n<3) return [];
+    var alt=new Array(n),i; for(i=0;i<n;i++){ var a=track[Math.max(0,i-1)][2],b=track[i][2],c=track[Math.min(n-1,i+1)][2]; alt[i]=(a+b+c)/3; }
+    var state=new Array(n),last="rest";
+    for(i=0;i<n-1;i++){ var spd=track[i][4]||0, dAlt=alt[Math.min(n-1,i+1)]-alt[i], st;
+      if(spd<1.0) st="rest"; else if(dAlt>0.6) st="lift"; else if(dAlt<-0.6) st="ski"; else st=last;
+      state[i]=st; last=st; }
+    state[n-1]=state[n-2]||"rest";
+    function mk(type,i0){ return {type:type,i0:i0,i1:i0}; }
+    var segs=[],cur=mk(state[0],0);
+    for(i=1;i<n;i++){ if(state[i]!==cur.type){ cur.i1=i; segs.push(cur); cur=mk(state[i],i); } }
+    cur.i1=n-1; segs.push(cur);
+    function stat(sg){ var dist=0,mx=0,sum=0,cnt=0,j;
+      for(j=sg.i0+1;j<=sg.i1;j++) dist+=haversine([track[j-1][0],track[j-1][1]],[track[j][0],track[j][1]]);
+      for(j=sg.i0;j<=sg.i1;j++){ var v=track[j][4]||0; if(v>mx)mx=v; sum+=v; cnt++; }
+      sg.t0=track[sg.i0][3]; sg.t1=track[sg.i1][3]; sg.durMs=Math.max(0,sg.t1-sg.t0);
+      sg.dist=dist; sg.maxSpeed=mx; sg.avgSpeed=cnt?sum/cnt:0;
+      var aTop=alt[sg.i0],aBot=alt[sg.i1];
+      sg.vert= sg.type==="ski"?Math.max(0,aTop-aBot):(sg.type==="lift"?Math.max(0,aBot-aTop):0); }
+    segs.forEach(stat);
+    // drop blips (<12s) into the previous segment, then merge neighbours of the same kind
+    var merged=[]; segs.forEach(function(sg){ var p=merged[merged.length-1];
+      if(p&&sg.durMs<12000){ p.i1=sg.i1; stat(p); } else merged.push(sg); });
+    var out=[]; merged.forEach(function(sg){ var p=out[out.length-1];
+      if(p&&p.type===sg.type){ p.i1=sg.i1; stat(p); } else out.push(sg); });
+    var rn=0; out.forEach(function(sg){ if(sg.type==="ski"){ rn++; sg.run=rn; } });
+    return out;
+  }
+
+  var rvTrack=null,rvSegs=[],rvPts=[],rvTotalT=1,rvPos=0,rvSpeed=4,rvSkip=false,
+      rvPlaying=false,rvRAF=null,rvLast=null,rvDot=null,rvHead=null,rvCurSeg=null;
+  var RV_SPEEDS=[1,2,4,8,16,32];
+  function rvPlayIcon(p){ return p
+    ? '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>'
+    : '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M8 5l12 7-12 7z"/></svg>'; }
+  function replayTrackSVG(track,segs){
+    var W=320,H=210,pad=16,laMin=1/0,laMax=-1/0,loMin=1/0,loMax=-1/0;
+    track.forEach(function(p){ if(p[0]<laMin)laMin=p[0]; if(p[0]>laMax)laMax=p[0]; if(p[1]<loMin)loMin=p[1]; if(p[1]>loMax)loMax=p[1]; });
+    var cosL=Math.cos(laMin*Math.PI/180),spanLa=laMax-laMin||1e-6,spanLo=(loMax-loMin)*cosL||1e-6,span=Math.max(spanLa,spanLo);
+    function X(lo){ return pad+(W-2*pad)*(((lo-loMin)*cosL)/span); } function Y(la){ return pad+(H-2*pad)*(1-(la-laMin)/span); }
+    var pts=[],i; for(i=0;i<track.length;i++) pts.push([+X(track[i][1]).toFixed(1),+Y(track[i][0]).toFixed(1)]);
+    rvPts=pts;
+    var base='',j; for(j=1;j<pts.length;j++) base+='<line x1="'+pts[j-1][0]+'" y1="'+pts[j-1][1]+'" x2="'+pts[j][0]+'" y2="'+pts[j][1]+'" stroke="#2a3342" stroke-width="5" stroke-linecap="round"/>';
+    var seg=''; segs.forEach(function(sg){ var c=RVCOL[sg.type]; for(var j=sg.i0+1;j<=sg.i1;j++) seg+='<line x1="'+pts[j-1][0]+'" y1="'+pts[j-1][1]+'" x2="'+pts[j][0]+'" y2="'+pts[j][1]+'" stroke="'+c+'" stroke-width="3.5" stroke-linecap="round"/>'; });
+    return '<svg class="rvmap" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet">'+base+seg+
+      '<circle class="repdot2" r="6.5" fill="#fff" stroke="#4aa8ff" stroke-width="2.5"/></svg>';
+  }
+  function timelineBlocks(segs){ var h=''; segs.forEach(function(sg){ h+='<div class="blk" style="flex:'+Math.max(1,Math.round(sg.durMs))+';background:'+RVCOL[sg.type]+'"></div>'; }); return h; }
+  function rvIdxAt(pos){ var t=rvTrack,n=t.length;
+    if(pos<=t[0][3]) return {k:0,fr:0}; if(pos>=t[n-1][3]) return {k:n-1,fr:0};
+    for(var i=1;i<n;i++){ if(t[i][3]>=pos){ var sp=t[i][3]-t[i-1][3]||1; return {k:i-1,fr:(pos-t[i-1][3])/sp}; } }
+    return {k:n-1,fr:0}; }
+  function rvSegAt(pos){ for(var i=0;i<rvSegs.length;i++){ if(pos<=rvTrack[rvSegs[i].i1][3]) return rvSegs[i]; } return rvSegs[rvSegs.length-1]; }
+  function rvCell(v,u,l){ return '<div><div class="v mono">'+v+(u?' <small>'+u+'</small>':'')+'</div><div class="l">'+l+'</div></div>'; }
+  function rvRenderSeg(sg){ var host=$("rvSeg"); if(!host||!sg) return;
+    var name=sg.type==="ski"?("Run "+sg.run):(sg.type==="lift"?"Lift / hike up":"Rest stop");
+    var h='<div class="lab"><span class="dot" style="background:'+RVCOL[sg.type]+'"></span>'+name+'</div>';
+    if(sg.type==="ski"){
+      var horiz=Math.sqrt(Math.max(0,sg.dist*sg.dist-sg.vert*sg.vert)),pitch=sg.dist>0?Math.round(Math.atan2(sg.vert,Math.max(1,horiz))*180/Math.PI):0;
+      h+='<div class="grid">'+rvCell(fmtDist(sg.dist),distUnit(),"Distance")+rvCell(Math.round(sg.vert),"m","Vertical ↓")+rvCell(fmtDur(sg.durMs),"","Time")+'</div>'+
+         '<div class="grid" style="margin-top:9px">'+rvCell(fmtSpeed(sg.avgSpeed),speedUnit(),"Avg speed")+rvCell(fmtSpeed(sg.maxSpeed),speedUnit(),"Top speed")+rvCell(pitch+"°","","Avg pitch")+'</div>';
+    } else if(sg.type==="lift"){
+      h+='<div class="grid">'+rvCell(Math.round(sg.vert),"m","Climb ↑")+rvCell(fmtDur(sg.durMs),"","Time")+rvCell(fmtDist(sg.dist),distUnit(),"Distance")+'</div>';
+    } else {
+      h+='<div class="grid">'+rvCell(fmtDur(sg.durMs),"","Resting")+'</div>';
+    }
+    host.innerHTML=h;
+  }
+  function rvUpdateSeg(){ var sg=rvSegAt(rvPos); if(sg!==rvCurSeg){ rvCurSeg=sg; rvRenderSeg(sg); } }
+  function rvPlace(){ if(!rvTrack) return; var o=rvIdxAt(rvPos),a=rvPts[o.k],b=rvPts[Math.min(rvPts.length-1,o.k+1)];
+    if(rvDot&&a){ rvDot.setAttribute("cx",(a[0]+(b[0]-a[0])*o.fr).toFixed(1)); rvDot.setAttribute("cy",(a[1]+(b[1]-a[1])*o.fr).toFixed(1)); }
+    if(rvHead) rvHead.style.left=(100*rvPos/rvTotalT)+"%";
+    var tl=$("rvTime"); if(tl) tl.textContent=fmtClock(rvPos)+" / "+fmtClock(rvTotalT); }
+  function rvTick(ts){ if(!rvPlaying) return; if(rvLast==null)rvLast=ts;
+    var dt=(ts-rvLast)*rvSpeed; rvLast=ts; rvPos+=dt;
+    if(rvSkip){ var sg=rvSegAt(rvPos); if(sg&&sg.type!=="ski") rvPos=rvTrack[sg.i1][3]+1; }
+    if(rvPos>=rvTotalT){ rvPos=rvTotalT; rvPlace(); rvUpdateSeg(); rvPause(); return; }
+    rvPlace(); rvUpdateSeg(); rvRAF=requestAnimationFrame(rvTick); }
+  function rvPlay(){ if(!rvTrack) return; if(rvPos>=rvTotalT) rvPos=0; rvPlaying=true; rvLast=null;
+    var b=$("rvPlay"); if(b){ b.innerHTML=rvPlayIcon(true); b.setAttribute("aria-label","Pause"); }
+    rvRAF=requestAnimationFrame(rvTick); }
+  function rvPause(){ rvPlaying=false; if(rvRAF){ cancelAnimationFrame(rvRAF); rvRAF=null; }
+    var b=$("rvPlay"); if(b){ b.innerHTML=rvPlayIcon(false); b.setAttribute("aria-label","Play"); } }
+  function rvToggle(){ rvPlaying?rvPause():rvPlay(); }
+  function rvStop(){ rvPause(); }
+  function rvCycleSpeed(){ rvSpeed=RV_SPEEDS[(RV_SPEEDS.indexOf(rvSpeed)+1)%RV_SPEEDS.length]; var b=$("rvSpeed"); if(b) b.textContent=rvSpeed+"×"; }
+  function rvScrub(e,tl){ var r=tl.getBoundingClientRect(),f=(e.clientX-r.left)/r.width; f=Math.max(0,Math.min(1,f)); rvPos=f*rvTotalT; rvPlace(); rvUpdateSeg(); }
+  function openReplay(s){
+    rvStop();
+    elReportTitle.textContent="Relive the day";
+    if(!s.track||s.track.length<3){
+      elReportBody.innerHTML='<button class="gback" id="rvBack">‹ Day report</button><div class="empty">Not enough track to replay this day.</div>';
+      elReportBody.scrollTop=0; elReport.classList.add("show"); $("rvBack").onclick=function(){ openReport(s,[]); }; return; }
+    rvTrack=s.track; rvSegs=segmentDay(rvTrack); rvTotalT=rvTrack[rvTrack.length-1][3]||1;
+    rvPos=0; rvSpeed=4; rvSkip=false; rvPlaying=false; rvCurSeg=null;
+    elReportBody.innerHTML=
+      '<button class="gback" id="rvBack">‹ Day report</button>'+
+      '<div class="rtitle">'+(s.tag?s.tag+' · ':'')+fmtDate(s.startTs)+'</div>'+
+      '<div class="rsub">Play the whole day back — every run, lift and rest. Drag the bar to scrub.</div>'+
+      replayTrackSVG(rvTrack,rvSegs)+
+      '<div class="rvtl" id="rvTl">'+timelineBlocks(rvSegs)+'<div class="head" id="rvHead"></div></div>'+
+      '<div class="rvleg"><span><i style="background:'+RVCOL.ski+'"></i>Ski</span><span><i style="background:'+RVCOL.lift+'"></i>Lift</span><span><i style="background:'+RVCOL.rest+'"></i>Rest</span></div>'+
+      '<div class="rvctl"><button class="rvplay" id="rvPlay" aria-label="Play">'+rvPlayIcon(false)+'</button>'+
+        '<button class="rvchip" id="rvSpeed">4×</button>'+
+        '<button class="rvchip" id="rvSkip">Skip stops</button>'+
+        '<span class="rvtime" id="rvTime">0:00 / '+fmtClock(rvTotalT)+'</span></div>'+
+      '<div class="rvseg" id="rvSeg"></div>';
+    elReportBody.scrollTop=0; elReport.classList.add("show");
+    rvDot=elReportBody.querySelector(".repdot2"); rvHead=$("rvHead");
+    $("rvBack").onclick=function(){ rvStop(); openReport(s,[]); };
+    $("rvPlay").onclick=rvToggle;
+    $("rvSpeed").onclick=rvCycleSpeed;
+    $("rvSkip").onclick=function(){ rvSkip=!rvSkip; $("rvSkip").classList.toggle("on",rvSkip); };
+    var tl=$("rvTl");
+    tl.addEventListener("pointerdown",function(e){ e.preventDefault(); rvPause(); try{ tl.setPointerCapture(e.pointerId); }catch(_){} rvScrub(e,tl); });
+    tl.addEventListener("pointermove",function(e){ if(e.buttons) rvScrub(e,tl); });
+    rvPlace(); rvUpdateSeg();
+  }
+
   // confetti burst for a new personal best (skipped if the user prefers reduced motion)
   function confetti(){
     try{ if(window.matchMedia && matchMedia("(prefers-reduced-motion:reduce)").matches) return; }catch(e){}
@@ -1284,6 +1436,7 @@
             '<span><b class="mono">'+fmtDist(r.dist)+'</b> '+distUnit()+' run</span></div></div>'; });
       h+='</div>';
     }
+    if(s.track&&s.track.length>=3) h+='<button id="rRelive" class="gbtn" style="display:flex;align-items:center;justify-content:center;gap:8px">'+ic("play",15)+' Relive every run</button>';
     h+='<div id="shapeCard">'+dayShapeCard(s)+'</div>';
     h+='<div class="rsec">Journal</div><div class="rcard jcard">'+
        '<textarea id="jNote" class="jnote" rows="2" placeholder="How was the day? Snow, crew, that one run…">'+(s.note?esc(s.note):'')+'</textarea>'+
@@ -1447,6 +1600,7 @@
   }
 
   function openReport(s,pb){
+    rvStop();
     elReportTitle.textContent="Day report"; trackMode="speed"; elReportBody.innerHTML=reportHTML(s,pb); elReportBody.scrollTop=0; elReport.classList.add("show");
     wireShape(s);
     if(!s.wx && navigator.onLine){ fetchDayWeather(s,function(wx){ var host=$("wxCard"); if(!host || !elReport.classList.contains("show")) return;
@@ -1454,6 +1608,7 @@
     var d=$("rDays"); if(d) d.onclick=openHistory; var c=$("rClose2"); if(c) c.onclick=closeReport;
     var del=$("rDel"); if(del) armDelete(del,function(){ deleteSession(+del.getAttribute("data-id")); });
     var sh=$("rShare"); if(sh) sh.onclick=function(){ shareDay(s); };
+    var rl=$("rRelive"); if(rl) rl.onclick=function(){ openReplay(s); };
     Array.prototype.forEach.call(elReportBody.querySelectorAll(".runx"),function(b){ armIcon(b,function(){ deleteRun(s.id,+b.getAttribute("data-i")); }); });
     Array.prototype.forEach.call(elReportBody.querySelectorAll(".runrow"),function(row){ row.addEventListener("click",function(){ row.classList.toggle("open"); }); });
     // journal: note + photos
@@ -1561,7 +1716,7 @@
       var a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="skiday-wrapped.png"; document.body.appendChild(a); a.click(); a.remove();
     },"image/png");
   }
-  function closeReport(){ elReport.classList.remove("show"); }
+  function closeReport(){ rvStop(); elReport.classList.remove("show"); }
 
   // ================= NISEKO DEMO (simulated day) =================
   var NISEKO=[
