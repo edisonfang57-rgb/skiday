@@ -1,13 +1,15 @@
 /* SkiDay service worker — offline-first app shell + cached map tiles */
-const VERSION = "skiday-v27";
+const VERSION = "skiday-v28";
 const SHELL = VERSION + "-shell";
 const LIB   = VERSION + "-lib";
-const TILES = VERSION + "-tiles";
+// Tiles keep a fixed cache name so an app update doesn't throw away a mountain you saved offline.
+const TILES = "skiday-tiles";
 
 // App shell: must work with zero signal once this has loaded online once.
 const SHELL_FILES = [
   "./",
   "./index.html",
+  "./winter3d.js",
   "./manifest.webmanifest",
   "./icon-180.png",
   "./icon-192.png",
@@ -38,7 +40,7 @@ self.addEventListener("install", (e) => {
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => !k.startsWith(VERSION) && k !== TILES).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
