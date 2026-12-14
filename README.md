@@ -12,8 +12,10 @@ Open the app: **https://edisonfang57-rgb.github.io/skiday/**
 |---|---|
 | `index.html` | The whole app: UI, GPS tracking, 2D map (Leaflet), 3D map setup (MapLibre) |
 | `winter3d.js` | The winter look for the 3D map: snow, trees, offline pack (see below) |
+| `skistats.js` | Pure, portable tracking maths: trusted speed filter, drive-away watch, time breakdown (see below) |
 | `sw.js` | Service worker: caches the app and map tiles so it works with no signal |
 | `tests/winter3d.test.mjs` | Unit tests for the snow / tree maths (no browser needed) |
+| `tests/skistats.test.mjs` | Unit tests for the tracking maths (no browser needed) |
 | `tools/offline-test.mjs` | Runs the real app in a headless browser, cuts the network, checks 3D still works |
 
 No build step and no API keys. Everything is plain HTML/JS served as static files.
@@ -108,6 +110,38 @@ node --test tests/winter3d.test.mjs
   only for areas you've looked at or saved.
 - The snow colouring runs on the main thread (about 65,000 pixels per tile). Moving it to a
   Web Worker would make panning smoother on older phones.
+
+## Trust the numbers, battery & recording (`skistats.js`)
+
+A set of features so the day you record is the day you actually skied, and so a long day on the
+hill doesn't die with the battery. The maths lives in `skistats.js` as pure functions (no DOM, no
+browser) so it's unit-tested and ports to Swift line by line; `index.html` wires it to the UI.
+
+- **Trusted max speed.** A single GPS glitch used to be able to crown a bogus top speed. The
+  filter (`createSpeedFilter`) throws out low-accuracy fixes, caps physically impossible
+  acceleration, and only promotes a new max once it has seen that speed *held* for a couple of
+  seconds. A small dot next to **Max** shows how trustworthy the current signal is
+  (strong / fair / weak).
+- **Pocket screen.** Tap **◐ Pocket** for a near-black full-screen readout. It keeps the page in
+  the foreground (so iOS doesn't suspend the GPS watch the way a locked screen does) while
+  dimming almost everything to save battery and stop pocket-taps. Tap anywhere to wake.
+- **Battery saver** (in **Settings**). Lengthens the GPS polling interval — high accuracy stays
+  on, you just accept slightly staler fixes — so a full day keeps recording.
+- **Drive-away detection** (`createDriveWatch`). When you've clearly left the slopes (sustained
+  road speed, or 2.5 km from where you started), SkiDay offers to end and save the day instead of
+  quietly logging motorway speed. Toggle in Settings.
+- **Time breakdown** (`timeBreakdown`). The day report shows a bar splitting your time into
+  skiing / on lifts / resting, from the same segmentation the replay uses.
+- **Tap a run to watch it.** Each run in the report has a ▶ button that jumps straight into the
+  replay at that run.
+- **Settings store.** Units (km/mph), battery saver and drive-detect persist in
+  `localStorage["skiday.settings"]` so they survive a reload and an offline relaunch.
+- **Crash-safe recovery.** The in-progress day is autosaved; if the tab dies or the battery goes
+  flat, SkiDay offers to recover it on next launch, now with what's in it and how long ago.
+- **Persistent storage.** On first run SkiDay asks the browser to mark its storage persistent so
+  saved days aren't evicted under storage pressure (best-effort; a decline changes nothing).
+
+Run the tests with `node --test tests/skistats.test.mjs`.
 
 ## Moving to Xcode / Swift later
 
