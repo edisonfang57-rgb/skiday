@@ -2,3 +2,4 @@ _smoke*
 *.py
 _preview*
 node_modules/
+_shots/
