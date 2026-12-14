@@ -172,6 +172,45 @@
   .legend span{display:flex;align-items:center;gap:7px;margin:3px 0}
   .legend i{width:15px;height:3px;border-radius:2px;display:inline-block}
 
+  /* ---- vector piste labels + replay run name ---- */
+  .pistelbl{background:rgba(9,15,28,.86)!important;color:#eef4ff!important;border:1px solid var(--stroke)!important;
+    border-radius:8px!important;font:600 11px/1 "Geist",sans-serif!important;padding:4px 7px!important;
+    box-shadow:var(--shadow-sm)!important;backdrop-filter:blur(8px)}
+  .pistelbl::before{display:none!important}
+  .rvseg .pname{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--dim);font-size:.86em;margin-left:2px}
+  .rvseg .pname .pdot{width:9px;height:9px;border-radius:3px;display:inline-block}
+
+  /* ---- layers sheet (#46) ---- */
+  #sheetBackdrop{position:fixed;inset:0;z-index:1399;background:rgba(4,7,13,.46);opacity:0;pointer-events:none;
+    transition:opacity .24s var(--ease);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+  #sheetBackdrop.show{opacity:1;pointer-events:auto}
+  #layers{position:fixed;left:50%;bottom:0;z-index:1500;width:min(94vw,440px);transform:translateX(-50%) translateY(108%);
+    padding:10px 14px calc(var(--safe-b) + 18px);background:linear-gradient(170deg,rgba(22,32,56,.94),rgba(9,14,26,.97));
+    border:1px solid var(--stroke-strong);border-bottom:0;border-radius:24px 24px 0 0;box-shadow:var(--shadow),var(--spec);
+    backdrop-filter:blur(26px) saturate(1.3);-webkit-backdrop-filter:blur(26px) saturate(1.3);
+    transition:transform .34s cubic-bezier(.22,1,.36,1)}
+  #layers.show{transform:translateX(-50%) translateY(0)}
+  #layers .lgrab{width:38px;height:4px;border-radius:999px;background:var(--stroke-strong);margin:2px auto 12px}
+  #layers .lhead{font-size:12px;font-weight:600;color:var(--dim);text-transform:uppercase;letter-spacing:.07em;margin:0 4px 10px}
+  .lrow{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:13px 14px;margin-bottom:8px;
+    border-radius:16px;background:var(--card);border:1px solid var(--stroke);color:var(--txt);transition:background .2s var(--ease),border-color .2s var(--ease)}
+  .lrow:last-child{margin-bottom:0}
+  .lrow:active{transform:scale(.985)}
+  .lrow .lic{flex:none;width:26px;display:flex;align-items:center;justify-content:center;color:var(--dim)}
+  .lrow .ltx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+  .lrow .ltx b{font-size:15px;font-weight:700;letter-spacing:-.01em}
+  .lrow .ltx small{font-size:11.5px;color:var(--dim);font-weight:500}
+  .lrow .lpip{flex:none;width:44px;height:26px;border-radius:999px;background:rgba(255,255,255,.10);
+    border:1px solid var(--stroke);position:relative;transition:background .2s var(--ease)}
+  .lrow .lpip::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;
+    background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.4);transition:transform .2s var(--ease)}
+  .lrow.on{background:linear-gradient(120deg,rgba(74,168,255,.20),rgba(124,92,255,.18));border-color:rgba(90,140,255,.44)}
+  .lrow.on .lic{color:var(--accent)}
+  .lrow.on .lpip{background:var(--accent)}
+  .lrow.on .lpip::after{transform:translateX(18px)}
+  .lrow.loading .lpip{background:var(--amber)}
+  #layersBtn.on{background:var(--accent);border-color:transparent;box-shadow:0 8px 20px rgba(74,168,255,.4)}
+
   /* ---- resort picker rows ---- */
   .rrow{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--stroke);
     border-radius:16px;padding:13px 15px;margin-bottom:9px;cursor:pointer;
@@ -488,10 +527,27 @@
 
   <div id="ctl" data-enter style="animation-delay:.16s">
     <button id="go">Start</button>
-    <button id="pistes" class="iconbtn" title="Lifts &amp; runs" aria-label="Lifts and runs" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l18-2"/><path d="M12 4v4"/><rect x="7" y="8" width="10" height="6" rx="1.5"/><path d="M9.5 14v3M14.5 14v3"/></svg></button>
-    <button id="topo" class="iconbtn" title="Terrain map" aria-label="Terrain map" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
-    <button id="heat" class="iconbtn" title="My heatmap" aria-label="My heatmap of every run" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h4l2 6 4-14 2 8h6"/></svg></button>
+    <button id="layersBtn" class="iconbtn" title="Map layers" aria-label="Map layers" aria-haspopup="true" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/><path d="M3 17l9 5 9-5"/></svg></button>
     <button id="recenter" class="iconbtn on" title="Follow me" aria-label="Follow me" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  </div>
+
+  <!-- layers sheet: one place for the map overlays, instead of a row of mystery icons (#46) -->
+  <div id="sheetBackdrop"></div>
+  <div id="layers" role="dialog" aria-modal="false" aria-label="Map layers">
+    <div class="lgrab"></div>
+    <div class="lhead">Map layers</div>
+    <button id="pistes" class="lrow" aria-pressed="false">
+      <span class="lic"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5l18-2"/><path d="M12 4v4"/><rect x="7" y="8" width="10" height="6" rx="1.5"/><path d="M9.5 14v3M14.5 14v3"/></svg></span>
+      <span class="ltx"><b>Lifts &amp; runs</b><small>Pistes coloured by difficulty, lifts drawn in</small></span><span class="lpip"></span></button>
+    <button id="explored" class="lrow" aria-pressed="false">
+      <span class="lic"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4l7 2 7-2v11l-7 2-7-2z"/></svg></span>
+      <span class="ltx"><b>Explored</b><small id="explSub">Dim the runs you haven't skied yet</small></span><span class="lpip"></span></button>
+    <button id="topo" class="lrow" aria-pressed="false">
+      <span class="lic"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></span>
+      <span class="ltx"><b>Terrain map</b><small>Shaded relief instead of the street map</small></span><span class="lpip"></span></button>
+    <button id="heat" class="lrow" aria-pressed="false">
+      <span class="lic"><svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h4l2 6 4-14 2 8h6"/></svg></span>
+      <span class="ltx"><b>My heatmap</b><small>Every run you've ever recorded, stacked up</small></span><span class="lpip"></span></button>
   </div>
 
   <div id="banner"></div>
@@ -504,6 +560,7 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="winter3d.js"></script>
 <script src="skistats.js"></script>
+<script src="skimap.js"></script>
 <script>
 (function(){
   "use strict";
@@ -766,15 +823,138 @@
     } }catch(e){}
   }
 
-  // ---------- lifts & runs overlay ----------
+  // ---------- VECTOR lifts & runs ----------
+  // The old map draped OpenSnowMap's raster piste tiles on top — fuzzy runs, baked-in PNG lift
+  // markers. Now we pull the real OSM geometry (SkiMap.overpassQuery) for the viewport and draw it
+  // ourselves: clean difficulty-coloured piste lines, and lifts as dashed lines with pylons and
+  // end stations drawn procedurally in code (Leaflet circleMarkers — vectors, no image assets),
+  // the same spirit as the on-device trees. The parsed data feeds the 3D map too.
+  // NATIVE PORT: the fetch+parse is SkiMap; MapKit draws the overlays the way Leaflet does here.
+  var SM = (typeof window!=="undefined" && window.SkiMap) ? window.SkiMap : null;
+  var skiData=null, skiDataKey=null, skiFetching=false, skiLayer=null, skiLabelsOn=true;
+  var exploredOn=false, exploredSkied={};              // #8
+  var SKI_CACHE="skiday.skimap";                       // per-area cache so offline Save keeps lifts/runs
+
+  function skiCacheGet(key){ try{ var all=JSON.parse(localStorage.getItem(SKI_CACHE)||"{}"); return all[key]||null; }catch(e){ return null; } }
+  function skiCachePut(key,data){ try{ var all=JSON.parse(localStorage.getItem(SKI_CACHE)||"{}");
+    var keys=Object.keys(all); if(keys.length>8){ delete all[keys[0]]; }     // keep a handful of mountains
+    all[key]={pistes:data.pistes,lifts:data.lifts,at:Date.now()}; localStorage.setItem(SKI_CACHE,JSON.stringify(all)); }catch(e){} }
+
+  function viewBbox(){ var b=map.getBounds(); return [b.getSouth(),b.getWest(),b.getNorth(),b.getEast()]; }
+
+  // Fetch (or reuse cached) OSM ski geometry for an area, then render. cb(ok).
+  function loadSkiData(bbox,cb){
+    if(!SM){ cb&&cb(false); return; }
+    var key=SM.bboxKey(bbox);
+    if(skiData && skiDataKey===key){ cb&&cb(true); return; }
+    var cached=skiCacheGet(key);
+    if(cached){ skiData=cached; skiDataKey=key; cb&&cb(true); return; }
+    if(skiFetching) return; skiFetching=true;
+    var q=SM.overpassQuery(bbox,0.012);
+    var url="https://overpass-api.de/api/interpreter?data="+encodeURIComponent(q);
+    var done=false, to=setTimeout(function(){ if(!done){ done=true; skiFetching=false; cb&&cb(false); } },22000);
+    fetch(url,{cache:"force-cache"}).then(function(r){ return r.ok?r.json():null; }).then(function(j){
+      if(done) return; done=true; clearTimeout(to); skiFetching=false;
+      if(!j){ cb&&cb(false); return; }
+      var d=SM.parse(j); skiData=d; skiDataKey=key; skiCachePut(key,d); cb&&cb(true);
+    }).catch(function(){ if(done) return; done=true; clearTimeout(to); skiFetching=false; cb&&cb(false); });
+  }
+
+  // Draw the parsed data as a Leaflet layer group. Pistes: a soft glow under a crisp colour line,
+  // named ones carry a tooltip. Lifts: a thin dashed line with small pylon dots and end stations.
+  function renderSki2D(){
+    if(skiLayer){ map.removeLayer(skiLayer); skiLayer=null; }
+    if(!skiData) return;
+    skiLayer=L.layerGroup();
+    // lifts first so pistes sit above them
+    skiData.lifts.forEach(function(l){ if(!l.passenger) return;
+      L.polyline(l.coords,{color:SM.LIFT_COLOR,weight:2,opacity:.85,dashArray:"1 7",lineCap:"round"}).addTo(skiLayer);
+      // pylons: a dot every few points; stations: a ring at each end
+      for(var i=2;i<l.coords.length-1;i+=3){ L.circleMarker(l.coords[i],{radius:1.6,color:SM.LIFT_COLOR,weight:0,fillColor:SM.LIFT_COLOR,fillOpacity:.9,interactive:false}).addTo(skiLayer); }
+      [l.coords[0],l.coords[l.coords.length-1]].forEach(function(end){
+        L.circleMarker(end,{radius:3.4,color:"#fff",weight:1.4,fillColor:SM.LIFT_COLOR,fillOpacity:1}).addTo(skiLayer); });
+    });
+    skiData.pistes.forEach(function(p){
+      var skied=exploredOn && exploredSkied[p.id];
+      var faded=exploredOn && !skied;
+      if(p.outline) L.polyline(p.coords,{color:p.outline,weight:6,opacity:faded?.12:.5,lineCap:"round",lineJoin:"round"}).addTo(skiLayer);
+      else L.polyline(p.coords,{color:p.color,weight:8,opacity:faded?.07:.18,lineCap:"round",lineJoin:"round"}).addTo(skiLayer);
+      var line=L.polyline(p.coords,{color:p.color,weight:faded?2:3.4,opacity:faded?.5:1,lineCap:"round",lineJoin:"round"}).addTo(skiLayer);
+      if(p.name && skiLabelsOn && !faded){ line.bindTooltip(p.name,{permanent:false,direction:"top",className:"pistelbl",opacity:.95}); }
+    });
+    skiLayer.addTo(map);
+  }
+
+  function refreshExplored(){
+    if(!skiData || !SM){ exploredSkied={}; return; }
+    var tracks=loadSessions().map(function(s){ return (s.track||[]).map(function(p){ return [p[0],p[1]]; }); }).filter(function(t){ return t.length>1; });
+    var st=SM.exploredStats(skiData.pistes,tracks,{tol:35});
+    exploredSkied=st.skied; lastExplored=st;
+  }
+  var lastExplored=null;
+
   function togglePistes(){
     pistesOn=!pistesOn;
-    if(pistesOn){
-      if(!pistesLayer){ pistesLayer=L.tileLayer("https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png",{maxZoom:18,crossOrigin:true,attribution:'pistes &copy; OpenSnowMap.org'}); pistesLayer.setZIndex(5); }
-      pistesLayer.addTo(map); elPistes.classList.add("on"); elLegend.classList.add("show");
-    } else { if(pistesLayer) map.removeLayer(pistesLayer); elPistes.classList.remove("on"); elLegend.classList.remove("show"); }
     elPistes.setAttribute("aria-pressed", pistesOn?"true":"false");
+    if(!pistesOn){ if(skiLayer){ map.removeLayer(skiLayer); skiLayer=null; } clearSki3D(); elPistes.classList.remove("on"); elLegend.classList.remove("show"); return; }
+    elPistes.classList.add("on"); elLegend.classList.add("show");
+    if(skiData){ if(exploredOn){ refreshExplored(); updateExplSub(); } renderSki2D(); syncLayerBtn(); return; }
+    elPistes.classList.add("loading");
+    loadSkiData(viewBbox(),function(ok){
+      elPistes.classList.remove("loading");
+      if(!ok){ banner("Couldn't load lifts &amp; runs for this spot — need a connection the first time. They'll cache for offline once loaded.",[{label:"OK",ghost:true}]); pistesOn=false; elPistes.classList.remove("on"); elLegend.classList.remove("show"); elPistes.setAttribute("aria-pressed","false"); syncLayerBtn(); return; }
+      if(exploredOn){ refreshExplored(); updateExplSub(); }
+      renderSki2D();
+      if(is3D) renderSki3D();
+      syncLayerBtn();
+    });
   }
+  function updateExplSub(){ var el=$("explSub"); if(!el) return;
+    if(exploredOn && lastExplored && lastExplored.total){ el.textContent="Skied "+lastExplored.nSkied+" of "+lastExplored.total+" runs ("+lastExplored.pct+"%)"; }
+    else if(exploredOn){ el.textContent="No run data here yet — toggle Lifts &amp; runs"; }
+    else { el.textContent="Dim the runs you haven't skied yet"; } }
+  function toggleExplored(){                            // #8
+    exploredOn=!exploredOn;
+    var b=$("explored"); if(b){ b.classList.toggle("on",exploredOn); b.setAttribute("aria-pressed",exploredOn?"true":"false"); }
+    if(exploredOn && !pistesOn){ togglePistes(); }       // togglePistes fetches, then refreshes + renders
+    else { if(exploredOn) refreshExplored(); updateExplSub(); renderSki2D(); if(is3D) renderSki3D(); }
+    syncLayerBtn();
+  }
+  function syncLayerBtn(){ var b=$("layersBtn"); if(b) b.classList.toggle("on", pistesOn||topoOn||heatOn||exploredOn); }
+
+  // The 3D map gets the same vector data as line layers. The old raster piste layer is kept only
+  // as the anchor the tree layer sits under, so we leave it in the style but drop it to zero opacity
+  // and draw real lines on top — no fuzzy PNG.
+  var SKI3D_SRC="skivec";
+  function ski3dGeo(){
+    var feats=[];
+    function line(coords,props){ var c=[],i; for(i=0;i<coords.length;i++) c.push([coords[i][1],coords[i][0]]); feats.push({type:"Feature",properties:props,geometry:{type:"LineString",coordinates:c}}); }
+    skiData.lifts.forEach(function(l){ if(l.passenger) line(l.coords,{kind:"lift"}); });
+    skiData.pistes.forEach(function(p){ var faded=(exploredOn && !exploredSkied[p.id])?1:0; line(p.coords,{kind:"piste",color:p.color,outline:p.outline||"",faded:faded}); });
+    return {type:"FeatureCollection",features:feats};
+  }
+  function hideRaster3D(){ try{ if(map3d&&map3d.getLayer("pistes")) map3d.setPaintProperty("pistes","raster-opacity",0); }catch(e){} }
+  function renderSki3D(){
+    if(!SM||!map3d||!map3dReady||!skiData) return;
+    hideRaster3D();
+    var geo=ski3dGeo();
+    try{
+      if(map3d.getSource(SKI3D_SRC)){ map3d.getSource(SKI3D_SRC).setData(geo); return; }
+      map3d.addSource(SKI3D_SRC,{type:"geojson",data:geo});
+      map3d.addLayer({ id:"ski-lift", type:"line", source:SKI3D_SRC, filter:["==",["get","kind"],"lift"],
+        layout:{ "line-cap":"round" },
+        paint:{ "line-color":SM.LIFT_COLOR, "line-width":1.8, "line-opacity":0.85, "line-dasharray":[1,5] } });
+      map3d.addLayer({ id:"ski-glow", type:"line", source:SKI3D_SRC, filter:["==",["get","kind"],"piste"],
+        layout:{ "line-cap":"round","line-join":"round" },
+        paint:{ "line-color":["case",["!=",["get","outline"],""],["get","outline"],["get","color"]],
+                "line-width":6, "line-blur":2, "line-opacity":["case",["==",["get","faded"],1],0.1,0.45] } });
+      map3d.addLayer({ id:"ski-piste", type:"line", source:SKI3D_SRC, filter:["==",["get","kind"],"piste"],
+        layout:{ "line-cap":"round","line-join":"round" },
+        paint:{ "line-color":["get","color"], "line-width":["case",["==",["get","faded"],1],1.4,3],
+                "line-opacity":["case",["==",["get","faded"],1],0.5,1] } });
+    }catch(e){}
+  }
+  function clearSki3D(){ if(!map3d) return; ["ski-piste","ski-glow","ski-lift"].forEach(function(id){ try{ if(map3d.getLayer(id)) map3d.removeLayer(id); }catch(e){} }); try{ if(map3d.getSource(SKI3D_SRC)) map3d.removeSource(SKI3D_SRC); }catch(e){} }
 
   // ---------- terrain (topo) basemap toggle ----------
   function toggleTopo(){
@@ -784,6 +964,7 @@
       baseTopo.addTo(map); if(baseOSM) map.removeLayer(baseOSM); elTopo.classList.add("on");
     } else { if(baseTopo) map.removeLayer(baseTopo); baseOSM.addTo(map); elTopo.classList.remove("on"); }
     elTopo.setAttribute("aria-pressed", topoOn?"true":"false");
+    syncLayerBtn();
   }
 
   // ---------- personal heatmap: every run you've ever tracked, glowing on the map ----------
@@ -794,7 +975,7 @@
     heatOn=!heatOn;
     if(heatOn){
       var all=loadSessions();
-      if(!all.length){ heatOn=false; elHeat.setAttribute("aria-pressed","false");
+      if(!all.length){ heatOn=false; elHeat.classList.remove("on"); elHeat.setAttribute("aria-pressed","false"); syncLayerBtn();
         banner("No saved days yet — your heatmap fills in as you record runs. Try the <b>Niseko demo</b> or hit <b>Start</b>.",[{label:"OK",ghost:true}]); return; }
       heatLayer=L.layerGroup(); var allPts=[];
       all.forEach(function(s){ if(!s.track||s.track.length<2) return;
@@ -810,11 +991,12 @@
       if(heatLayer){ map.removeLayer(heatLayer); heatLayer=null; }
       elHeat.classList.remove("on"); elHeat.setAttribute("aria-pressed","false");
     }
+    syncLayerBtn();
   }
 
   // ---------- resort picker (jump the map to a mountain + show its lifts/runs) ----------
   // Centre coords looked up from OpenStreetMap / Wikipedia / snow-forecast (Dec 2026); the
-  // runs themselves come from the OpenSnowMap pistes overlay, so a tap lands on real geometry.
+  // runs themselves come from the OSM vector piste/lift data (skimap.js), so a tap lands on real geometry.
   // mp = steepest run in degrees; typ = typical groomer pitch; pub = a measured/published
   // figure (Japan via steep.jp, Changbaishan via official data) vs my estimate from terrain.
   // See /research/slope-angles.md. Real lift-served maxes top out ~38–40°, which is why the
@@ -1059,6 +1241,14 @@
   elPistes.onclick=togglePistes;
   elTopo.onclick=toggleTopo;
   elHeat.onclick=toggleHeat;
+  $("explored").onclick=toggleExplored;
+
+  // layers sheet open/close (#46)
+  var elLayers=$("layers"), elSheetBd=$("sheetBackdrop"), elLayersBtn=$("layersBtn");
+  function openLayers(){ elLayers.classList.add("show"); elSheetBd.classList.add("show"); elLayersBtn.setAttribute("aria-expanded","true"); }
+  function closeLayers(){ elLayers.classList.remove("show"); elSheetBd.classList.remove("show"); elLayersBtn.setAttribute("aria-expanded","false"); }
+  elLayersBtn.onclick=function(){ (elLayers.classList.contains("show")?closeLayers:openLayers)(); };
+  elSheetBd.onclick=closeLayers;
 
   // #32 pocket screen wiring: button opens it; a tap/key anywhere on the dim screen wakes it.
   var elPocketBtn=$("pocketBtn"), elPocket=$("pocket");
@@ -1140,7 +1330,9 @@
       try{ map3d.addControl(new maplibregl.NavigationControl({visualizePitch:true}),"bottom-left"); }catch(e){}
       map3d.on("load",function(){ map3dReady=true;
         if(W3&&W3.config.enabled&&W3.config.trees){ try{ map3d.addLayer(W3.createTreeLayer(),"pistes"); }catch(e){} }
+        hideRaster3D();                                     // never show the fuzzy raster pistes
         try{ you3d=new maplibregl.Marker({color:"#4aa8ff"}).setLngLat(lastFix?[lastFix.lng,lastFix.lat]:[c.lng,c.lat]).addTo(map3d); }catch(e){}
+        if(pistesOn && skiData) renderSki3D();              // carry the vector runs/lifts into 3D
         cb(true); });
       setTimeout(function(){ if(!map3dReady){ map3dReady=true; cb(true); } },4500);  // don't hang on slow tiles
     }catch(e){ cb(false); }
@@ -1153,6 +1345,7 @@
           is3D=true; var c=center3D();
           try{ map3d.jumpTo({center:[c.lng,c.lat],zoom:c.zoom,pitch:68}); }catch(e){}
           $("map3d").classList.add("show"); try{ map3d.resize(); }catch(e){}
+          if(pistesOn && skiData) renderSki3D();            // re-entering 3D: redraw the runs/lifts
           var b=$("btn3d"); if(b){ b.classList.add("on"); b.textContent="2D"; b.setAttribute("aria-pressed","true"); }
           if(you3d&&lastFix){ try{ you3d.setLngLat([lastFix.lng,lastFix.lat]); }catch(e){} }
           var save=$("btnSave3d"); if(save) save.classList.add("show");
@@ -1574,7 +1767,15 @@
   function rvCell(v,u,l){ return '<div><div class="v mono">'+v+(u?' <small>'+u+'</small>':'')+'</div><div class="l">'+l+'</div></div>'; }
   function rvRenderSeg(sg){ var host=$("rvSeg"); if(!host||!sg) return;
     var name=sg.type==="ski"?("Run "+sg.run):(sg.type==="lift"?"Lift / hike up":"Rest stop");
-    var h='<div class="lab"><span class="dot" style="background:'+RVCOL[sg.type]+'"></span>'+name+'</div>';
+    var extra="";
+    // #2 — name the run. If we have OSM piste data loaded, match this ski segment's track to a
+    // named piste and show its name + difficulty swatch next to the auto "Run N".
+    if(sg.type==="ski" && SM && skiData){
+      var pts=[],i; for(i=sg.i0;i<=sg.i1;i++){ pts.push([rvTrack[i][0],rvTrack[i][1]]); }
+      var mt=SM.matchRunToPiste(pts,skiData.pistes,{tol:35,minCoverage:0.5});
+      if(mt && mt.name){ extra=' <span class="pname"><span class="pdot" style="background:'+mt.color+(mt.difficulty==="expert"||mt.diffKey==="black"?';box-shadow:0 0 0 1px #9aa7bd inset':'')+'"></span>'+esc(mt.name)+'</span>'; }
+    }
+    var h='<div class="lab"><span class="dot" style="background:'+RVCOL[sg.type]+'"></span>'+name+extra+'</div>';
     if(sg.type==="ski"){
       var horiz=Math.sqrt(Math.max(0,sg.dist*sg.dist-sg.vert*sg.vert)),pitch=sg.dist>0?Math.round(Math.atan2(sg.vert,Math.max(1,horiz))*180/Math.PI):0;
       h+='<div class="grid">'+rvCell(fmtDist(sg.dist),distUnit(),"Distance")+rvCell(Math.round(sg.vert),"m","Vertical ↓")+rvCell(fmtDur(sg.durMs),"","Time")+'</div>'+

@@ -13,9 +13,11 @@ Open the app: **https://edisonfang57-rgb.github.io/skiday/**
 | `index.html` | The whole app: UI, GPS tracking, 2D map (Leaflet), 3D map setup (MapLibre) |
 | `winter3d.js` | The winter look for the 3D map: snow, trees, offline pack (see below) |
 | `skistats.js` | Pure, portable tracking maths: trusted speed filter, drive-away watch, time breakdown (see below) |
+| `skimap.js` | Pure, portable ski-map engine: fetch/parse OSM pistes & lifts, run-name matching, explored % (see below) |
 | `sw.js` | Service worker: caches the app and map tiles so it works with no signal |
 | `tests/winter3d.test.mjs` | Unit tests for the snow / tree maths (no browser needed) |
 | `tests/skistats.test.mjs` | Unit tests for the tracking maths (no browser needed) |
+| `tests/skimap.test.mjs` | Unit tests for the ski-map engine (no browser needed) |
 | `tools/offline-test.mjs` | Runs the real app in a headless browser, cuts the network, checks 3D still works |
 
 No build step and no API keys. Everything is plain HTML/JS served as static files.
@@ -142,6 +144,38 @@ browser) so it's unit-tested and ports to Swift line by line; `index.html` wires
   saved days aren't evicted under storage pressure (best-effort; a decline changes nothing).
 
 Run the tests with `node --test tests/skistats.test.mjs`.
+
+## The ski map: real runs & lifts (`skimap.js`)
+
+The old map draped OpenSnowMap's raster piste tiles over the base map. Those are fuzzy at any zoom,
+can't be coloured or matched to your tracks, and bake the lift markers into a PNG. SkiDay now pulls
+the real geometry and draws it itself.
+
+- **Where the data comes from.** `skimap.js` builds an [Overpass](https://overpass-api.de) query for
+  the current view and fetches the downhill pistes (`piste:type=downhill`) and lifts (`aerialway=*`)
+  straight from OpenStreetMap. The parsed result is cached in memory and in
+  `localStorage["skiday.skimap"]` (a handful of mountains), so once you've loaded an area it draws
+  offline — the same "load online once" deal as the rest of the app.
+- **Runs, coloured by difficulty.** Each piste is a vector line coloured green / blue / red / black
+  (expert gets a pale outline so near-black reads on a dark map), with a soft glow underneath and the
+  run's name on tap. No raster tiles.
+- **Lifts drawn in code, not a PNG.** Passenger lifts are a thin dashed line with pylon dots and ring
+  stations, all Leaflet vectors (`circleMarker`) — the same "draw it on the device" approach as the
+  ~15k trees, so there's no image asset to look blurry. The 3D map gets the same data as MapLibre
+  line layers on top of the terrain; the old raster piste layer is dropped to zero opacity.
+- **Name your runs (replay).** When piste data is loaded, the replay matches each ski segment's GPS
+  track to the nearest piste it *follows* (not merely crosses) and shows the run's name and difficulty
+  next to "Run N". Matching is coverage-based with a distance tie-break, so a lift crossing a run
+  doesn't get mislabelled.
+- **Explored.** The **Explored** layer dims the runs you haven't skied (matched against every saved
+  day) and shows how many of the mountain's named runs you've ticked off.
+- **One Layers sheet.** Lifts & runs, Explored, Terrain and Heatmap moved out of a row of mystery
+  icons into a single **Layers** button that opens a bottom sheet with labelled toggles.
+
+The fetch/parse/match/score maths is pure (no DOM) in `skimap.js` as `window.SkiMap`, so it's
+unit-tested and ports to Swift; `index.html` wires it to Leaflet and MapLibre.
+`NATIVE PORT:` the Swift side swaps Overpass fetch + MapKit overlays for the Leaflet drawing, reusing
+the same parse and match logic. Run the tests with `node --test tests/skimap.test.mjs`.
 
 ## Moving to Xcode / Swift later
 
