@@ -188,6 +188,27 @@
     border:1px solid var(--stroke-strong);padding:4px 10px 4px 8px;border-radius:999px;font-size:12px;font-weight:600;
     white-space:nowrap;box-shadow:var(--shadow-sm);transform:translateY(-7px)}
   .resortPin b{color:var(--accent)}
+  .gatePin{display:flex;align-items:center;gap:5px;background:var(--panel-solid);color:var(--txt);
+    border:1px solid var(--stroke-strong);padding:3px 9px 3px 7px;border-radius:999px;font-size:11px;font-weight:700;
+    white-space:nowrap;box-shadow:var(--shadow-sm);transform:translateY(-6px)}
+  .gatePin .gid{color:var(--amber)}
+  .gatePin.exp{border-color:rgba(236,59,59,.6)} .gatePin.adv{border-color:rgba(240,144,42,.6)}
+  .gchip{display:inline-block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+    padding:3px 9px;border-radius:999px;vertical-align:middle;flex:none}
+  .gchip.exp{background:rgba(236,59,59,.16);color:#ff8a8a;border:1px solid rgba(236,59,59,.4)}
+  .gchip.adv{background:rgba(240,144,42,.16);color:#f6b36a;border:1px solid rgba(240,144,42,.4)}
+  .gdesc{color:var(--dim);font-size:13.5px;line-height:1.55;margin-top:10px}
+  .gret{color:var(--dim);font-size:13px;margin-top:12px;display:flex;gap:7px;align-items:flex-start;
+    background:var(--card);border:1px solid var(--stroke);border-radius:13px;padding:11px 13px}
+  .gret b{color:var(--accent);font-weight:600}
+  .gsafe{margin-top:20px;padding:13px 15px;border-radius:14px;background:rgba(236,59,59,.08);
+    border:1px solid rgba(236,59,59,.28);color:var(--dim);font-size:12px;line-height:1.55}
+  .gsafe b{color:#ff9a9a}
+  .gback{background:var(--card);border:1px solid var(--stroke);border-radius:11px;font-size:13px;
+    padding:8px 13px;color:var(--txt);margin-bottom:14px}
+  .gbtn{width:100%;margin-top:14px;padding:13px;border-radius:14px;border:1px solid var(--stroke-strong);
+    background:linear-gradient(120deg,rgba(74,168,255,.22),rgba(124,92,255,.22));color:var(--txt);font-weight:700;font-size:14px}
+  .gbtn:active{transform:scale(.98)}
 
   /* ---- report / history overlay ---- */
   #report{position:fixed;inset:0;z-index:800;
@@ -341,6 +362,7 @@
     <div class="sbhead"><span class="sbtitle">SkiDay</span><button class="x" id="sbClose" aria-label="Close menu">✕</button></div>
     <button id="fcBtn" class="sbrow feat"><span class="sbic"></span><span class="sbtx"><b>5-day forecast</b><small>Snow &amp; conditions for a resort</small></span><span class="gov">›</span></button>
     <button id="resortsBtn" class="sbrow"><span class="sbic"></span><span class="sbtx"><b>Resorts</b><small>Jump to a mountain</small></span><span class="gov">›</span></button>
+    <button id="gatesBtn" class="sbrow"><span class="sbic"></span><span class="sbtx"><b>Backcountry gates</b><small>Niseko gate guide</small></span><span class="gov">›</span></button>
     <button id="daysBtn" class="sbrow"><span class="sbic"></span><span class="sbtx"><b>Your days</b><small>Saved runs &amp; records</small></span><span class="gov">›</span></button>
     <button id="wrapBtn" class="sbrow"><span class="sbic"></span><span class="sbtx"><b>SkiDay Wrapped</b><small>Your season recap</small></span><span class="gov">›</span></button>
     <button id="demoBtn" class="sbrow"><span class="sbic"></span><span class="sbtx"><b>Niseko demo</b><small>See a simulated day</small></span><span class="gov">›</span></button>
@@ -415,6 +437,7 @@
     bolt:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
     globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
     flag:'<path d="M5 21V4l7 2 7-2v11l-7 2-7-2z"/>',
+    gate:'<path d="M3 20h18M5 20V8M19 20V8M5 8h14M9 20v-7h6v7"/>',
     flame:'<path d="M12 3c3 4 6 6 6 10a6 6 0 11-12 0c0-2 .8-3.3 2-4.5 0 2 1 3 2 3 0-3 0-6 2-8.5z"/>',
     medal:'<circle cx="12" cy="9" r="5"/><path d="M8.5 13l-1.5 8 5-3 5 3-1.5-8"/>',
     snow:'<path d="M12 2v20M4 7l16 10M20 7L4 17M9 4l3 2 3-2M9 20l3-2 3 2"/>',
@@ -707,6 +730,97 @@
     if(bTimer) clearTimeout(bTimer); bTimer=setTimeout(hideBanner,5200);
   }
 
+  // ---------- backcountry gates guide (our own free reference; always follow resort signs) ----------
+  // Numbered controlled access points onto Niseko's avalanche terrain. The gate numbers, names,
+  // areas and return directions here are our own plain-English reference compiled from public
+  // info — NOT copied from any resort's printed map or a paid app. Coords are approximate label
+  // positions on the Annupuri massif, not surveyed gate points. Keyed per-resort so more mountains
+  // can be dropped in later (add a key, give it center + gates[], and it shows up automatically).
+  var GATES={
+    "Niseko United":{
+      center:{lat:42.8700,lng:140.6620,z:13},
+      intro:"Niseko lets you leave the patrolled area through numbered gates onto open avalanche terrain. Gates open only when conditions allow — a closed gate means closed, no exceptions. Beyond them there is no patrol, no grooming and no marked hazards.",
+      gates:[
+        {id:"G1", name:"L-Ji", area:"Annupuri", diff:"Expert", lat:42.8770, lng:140.6440, ret:"Annupuri base", desc:"Steep trees dropping skier's-left off Annupuri into the O-sawa gully. Commit early — the fall line funnels you down."},
+        {id:"G2", name:"Annupuri Peak", area:"Annupuri", diff:"Expert", lat:42.8783, lng:140.6386, ret:"Annupuri base", desc:"A short bootpack to the summit, then open back-bowl lines. Big exposure up top; mind the wind-loading."},
+        {id:"G3", name:"Hirafu Peak", area:"Grand Hirafu", diff:"Expert", lat:42.8707, lng:140.6880, ret:"Hanazono #3 base or Annupuri base", desc:"A 20–30 min hike from the top lift to the true peak. Classic east-ridge lines; some finish far out and need a long traverse or a road pickup."},
+        {id:"G4", name:"Fujiwara-no-sawa", area:"Hanazono", diff:"Expert", lat:42.8760, lng:140.7050, ret:"Hanazono #3 base", desc:"Lower east-ridge powder off a small hike. Keep right to funnel back toward the Hanazono lifts."},
+        {id:"G5", name:"Hanazono Gate", area:"Hanazono", diff:"Expert", lat:42.8810, lng:140.7060, ret:"under the Hanazono #3 chair", desc:"A mellower eastern face, often first to be skied out. Drops back under the Hanazono #3 chairline."},
+        {id:"G6", name:"Moiwa Peak", area:"Moiwa", diff:"Expert", lat:42.8600, lng:140.6260, ret:"Moiwa base (follow Moiwa signs)", desc:"Reached from neighbouring Niseko Moiwa. Hike for steep, quiet summit lines; Moiwa runs on its own ticket."},
+        {id:"G7", name:"E-Sawa", area:"Annupuri", diff:"Advanced", lat:42.8740, lng:140.6480, ret:"bottom of the Annupuri Gondola", desc:"One of the friendlier gates — mellower gladed terrain that drains near the base of the Annupuri Gondola."},
+        {id:"G8", name:"Hachi-Ban", area:"Annupuri", diff:"Expert", lat:42.8770, lng:140.6520, ret:"bottom of Annupuri", desc:"Tight, committing trees feeding into the O-sawa Bowl. Not a place to lose a partner — regroup often."},
+        {id:"G9", name:"Waterfall", area:"Hanazono / Hirafu", diff:"Advanced", lat:42.8800, lng:140.6950, ret:"Hirafu Gondola, or traverse left to Hanazono", desc:"Flows onto the Holiday run toward the Hirafu Gondola; stay high and left to reach Hanazono instead."},
+        {id:"G10", name:"Moiwa Sidecountry", area:"Moiwa", diff:"Expert", lat:42.8620, lng:140.6300, ret:"Moiwa base (follow Moiwa signs)", desc:"Sidecountry off the Moiwa area. Quiet and steep; know your exit before you drop."},
+        {id:"G11", name:"Mizuno-no-Sawa", area:"Niseko Village", diff:"Expert", lat:42.8550, lng:140.6700, ret:"Niseko Village Gondola", desc:"A designated hike-to zone that patrol avalanche-controls — but still serious, steep terrain. Drops back toward the Niseko Village Gondola."}
+      ]
+    }
+  };
+  var gateLayer=null;
+  function clearGatePins(){ if(gateLayer){ map.removeLayer(gateLayer); gateLayer=null; } }
+  function diffClass(d){ return d==="Expert"?"exp":"adv"; }
+  var GATE_SAFE='<b>A reference, not a guide.</b> Gate numbers, names and return directions are approximate and can change — always follow the resort\'s own gate signs and the daily gate status. Gates lead to avalanche terrain with no patrol: carry a transceiver, shovel and probe and know how to use them, never ride alone, and check the local avalanche forecast first.';
+  function showGatePins(resort,focusIdx){
+    var data=GATES[resort]; if(!data) return;
+    clearGatePins();
+    if(!pistesOn) togglePistes();
+    follow=false; elRecenter.classList.remove("on"); elRecenter.setAttribute("aria-pressed","false");
+    gateLayer=L.layerGroup();
+    data.gates.forEach(function(gt){
+      gateLayer.addLayer(L.marker([gt.lat,gt.lng],{interactive:false,keyboard:false,
+        icon:L.divIcon({className:"",iconSize:[1,1],iconAnchor:[1,20],
+          html:'<div class="gatePin '+diffClass(gt.diff)+'"><span class="gid">'+gt.id+'</span>'+gt.name.replace(/</g,"&lt;")+'</div>'})}));
+    });
+    gateLayer.addTo(map);
+    var f=(focusIdx!=null)?data.gates[focusIdx]:null;
+    if(f) map.flyTo([f.lat,f.lng],15,{animate:true,duration:.9});
+    else map.flyTo([data.center.lat,data.center.lng],data.center.z,{animate:true,duration:.9});
+  }
+  function openGates(){
+    var resort=Object.keys(GATES)[0];   // Niseko for now; more resorts drop in automatically
+    var data=GATES[resort];
+    elReportTitle.textContent="Backcountry gates";
+    elReportBody.innerHTML='<div class="rtitle">'+resort+'</div>'+
+      '<div class="rsub">'+data.intro+'</div>'+
+      '<button class="gbtn" id="gatesMapBtn">Show all gates on the map</button>'+
+      '<div class="rsec">Gates</div><div id="gateList"></div>'+
+      '<div class="gsafe">'+GATE_SAFE+'</div>';
+    elReportBody.scrollTop=0; elReport.classList.add("show");
+    var rows="";
+    data.gates.forEach(function(gt,i){
+      rows+='<div class="rrow" data-i="'+i+'">'+
+        '<span class="flag">'+ic("gate",16)+'</span>'+
+        '<div class="rn"><div class="t">'+gt.id+' · '+gt.name+'</div><div class="s">'+gt.area+'</div></div>'+
+        '<span class="gchip '+diffClass(gt.diff)+'">'+gt.diff+'</span>'+
+        '<span class="gov">›</span></div>';
+    });
+    var list=$("gateList"); list.innerHTML=rows;
+    Array.prototype.forEach.call(list.querySelectorAll(".rrow"),function(el){
+      el.onclick=function(){ openGateDetail(resort,+el.getAttribute("data-i")); }; });
+    $("gatesMapBtn").onclick=function(){
+      showGatePins(resort,null); closeReport();
+      banner("<b>Niseko gates</b><br>All "+data.gates.length+" gates are pinned — yellow tag is the gate number. Tap the locate button to clear them.");
+      if(bTimer) clearTimeout(bTimer); bTimer=setTimeout(hideBanner,5600);
+    };
+  }
+  function openGateDetail(resort,i){
+    var data=GATES[resort], gt=data&&data.gates[i]; if(!gt) return;
+    elReportTitle.textContent=gt.id+" · "+gt.name;
+    elReportBody.innerHTML='<button class="gback" id="gBack">‹ All gates</button>'+
+      '<div class="rtitle">'+gt.id+' · '+gt.name+'</div>'+
+      '<div class="rsub">'+gt.area+' &middot; <span class="gchip '+diffClass(gt.diff)+'">'+gt.diff+'</span></div>'+
+      '<div class="gdesc">'+gt.desc+'</div>'+
+      '<div class="gret">'+ic("locate",16)+'<span>Return toward <b>'+gt.ret+'</b></span></div>'+
+      '<button class="gbtn" id="gMap">Show this gate on the map</button>'+
+      '<div class="gsafe">'+GATE_SAFE+'</div>';
+    elReportBody.scrollTop=0;
+    $("gBack").onclick=function(){ openGates(); };
+    $("gMap").onclick=function(){
+      showGatePins(resort,i); closeReport();
+      banner("<b>"+gt.id+" · "+gt.name+"</b><br>"+gt.diff+" &middot; return toward "+gt.ret+".<br>Tap the locate button to clear the pins.");
+      if(bTimer) clearTimeout(bTimer); bTimer=setTimeout(hideBanner,5800);
+    };
+  }
+
   // ---------- controls ----------
   // ---------- motion stats (experimental, phone sensors) ----------
   // Turn/carve count, airtime and peak G from DeviceMotion. iOS 13+ needs a permission grant from a
@@ -755,6 +869,7 @@
   elGo.onclick=function(){ if(demoRunning){ stopDemo(); return; } if(tracking){ setTracking(false); finishSession({}); } else setTracking(true); };
   elRecenter.onclick=function(){ follow=true; elRecenter.classList.add("on"); elRecenter.setAttribute("aria-pressed","true");
     if(resortMarker){ map.removeLayer(resortMarker); }
+    clearGatePins();
     if(lastFix) map.setView([lastFix.lat,lastFix.lng],Math.max(map.getZoom(),16),{animate:true}); };
   elPistes.onclick=togglePistes;
   elTopo.onclick=toggleTopo;
@@ -765,7 +880,7 @@
   function openSidebar(){ elSidebar.classList.add("show"); elSbBackdrop.classList.add("show"); }
   function closeSidebar(){ elSidebar.classList.remove("show"); elSbBackdrop.classList.remove("show"); }
   function sbFill(id,name){ var b=$(id); if(b){ var s=b.querySelector(".sbic"); if(s) s.innerHTML=ic(name,20); } }
-  sbFill("fcBtn","cloud"); sbFill("resortsBtn","mountain"); sbFill("daysBtn","calendar"); sbFill("wrapBtn","gift"); sbFill("demoBtn","play");
+  sbFill("fcBtn","cloud"); sbFill("resortsBtn","mountain"); sbFill("gatesBtn","gate"); sbFill("daysBtn","calendar"); sbFill("wrapBtn","gift"); sbFill("demoBtn","play");
   $("menuBtn").onclick=openSidebar;
   $("sbClose").onclick=closeSidebar; elSbBackdrop.onclick=closeSidebar;
   $("fcBtn").onclick=function(){ closeSidebar(); openForecast(); };
@@ -773,6 +888,7 @@
   elDemo.onclick=function(){ closeSidebar(); demoRunning?stopDemo():startDemo(); };
   elDays.onclick=function(){ closeSidebar(); openHistory(); };
   elResortsBtn.onclick=function(){ closeSidebar(); openResorts(); };
+  $("gatesBtn").onclick=function(){ closeSidebar(); openGates(); };
   elReportClose.onclick=closeReport;
 
   // ---------- wake lock ----------
